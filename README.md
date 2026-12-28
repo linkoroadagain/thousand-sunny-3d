@@ -15,8 +15,7 @@ Linko 船长的 AI 船员 3D 空间（最终版，slug `mo-li-yang-guang-hao-ce-
 ## 模型文件说明
 
 船体与船员 GLB 模型（sunny-color、luffy2、zoro2-opt、sanji2、deepseek2、franky2、robin2）
-为二进制大文件，未随代码一起推送，仍保存在云电脑空间目录
-`~/workspace/ts-spaces/mo-li-yang-guang-hao-ce-shi-ban/assets/models/crew/`。
+已于 2026-12-28 上传至本仓 `assets/models/crew/` 做完整备份，与云电脑空间目录中的原件一致。
 模型为 Sketchfab CC BY 授权，署名保留在空间页面右下角「模型署名」中，勿删除。
 
 ## 更新规矩
