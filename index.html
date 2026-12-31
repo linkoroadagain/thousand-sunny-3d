@@ -38,6 +38,11 @@
   #title-plate { top: max(14px, env(safe-area-inset-top, 0px)); left: 14px; padding: 12px 16px 11px; max-width: min(340px, calc(100vw - 28px)); }
   #title-plate h1 { margin: 0; font-size: 21px; letter-spacing: .14em; font-weight: 800; }
   #title-plate h1 .sun { color: #ffc96b; }
+  #title-plate .version {
+    display: inline-block; vertical-align: middle; margin-left: 7px;
+    font: 700 11px/1.5 system-ui, sans-serif; letter-spacing: .04em;
+    color: #ffe1a2; border: 1px solid #ffc96b80; border-radius: 6px; padding: 0 5px;
+  }
   .breach #title-plate p { display:none; }
   #title-plate p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.55; color: #cfe3ee; }
   #view-bar { top: max(14px, env(safe-area-inset-top, 0px)); right: 14px; padding: 6px; display: flex; gap: 4px; }
@@ -99,7 +104,7 @@
     .crew-label { font-size: 12px; padding: 4px 9px; }
     .crew-label small { font-size: 9px; letter-spacing: .04em; }
   }
-  @media (max-width: 1240px) {
+  @media (max-width: 1450px) {
     #hint { display: none; }
   }
   @media (max-width: 1100px) {
@@ -107,19 +112,21 @@
     .crew-btn { flex: 1 0 auto; padding-inline: 3px; }
     .crew-btn span { letter-spacing: 0; }
   }
-  @media (max-width: 690px) {
+  @media (max-width: 800px) {
     #crew-bar { padding-inline: 3px; }
     .crew-btn { padding: 4px 1px; justify-content: flex-start; }
     .crew-btn b { font-size: 12px; }
     .crew-btn .job { display: block; }
     .crew-btn .job::before { content: none; }
   }
-  @media (max-width: 430px) {
+  @media (max-width: 470px) {
     .crew-btn { flex: 1 1 0; min-width: 0; padding-inline: 0; }
     .crew-btn b { font-size: clamp(10px, 2.86vw, 12px); letter-spacing: 0; }
-    .crew-btn span { font-size: clamp(7px, 2vw, 8.5px); }
-    .crew-btn:has(.job) { flex-grow: 1.22; }
-    .crew-btn:nth-child(5), .crew-btn:nth-child(6) { flex-grow: 1.6; }
+    .crew-btn:has(.job) { flex-grow: 1.25; }
+    .crew-btn:nth-child(5), .crew-btn:nth-child(6) { flex-grow: 1.72; }
+    .crew-btn:nth-child(9) { flex-grow: 1; }
+    #crew-bar { gap: 0; padding-inline: 1px; }
+    .crew-btn span { font-size: clamp(6.5px, 1.95vw, 8.5px); }
   }
   #model-credit {
     position: fixed; z-index: 8;
@@ -465,7 +472,7 @@
 </div>
 
 <header class="plate" id="title-plate">
-  <h1>万里<span class="sun">阳光</span>号</h1>
+  <h1>万里<span class="sun">阳光</span>号<span class="version">v38</span></h1>
   <p>拖动旋转视角，滚轮或双指缩放。点击船员听他说话，轻点海面泛起涟漪。</p>
 </header>
 
@@ -508,6 +515,7 @@
       <li><a href="https://sketchfab.com/3d-models/franky-e3c912473c2b4c64bc1f0aed3c7e2fc5" target="_blank" rel="noopener">Franky</a> by Cyrone™</li>
       <li><a href="https://sketchfab.com/3d-models/nico-robin-3b9b9013c2b247c0bbedecf4175c8bd4" target="_blank" rel="noopener">Robin</a> by TheKing7</li>
       <li><a href="https://sketchfab.com/3d-models/nami-41ac6bebce5b43db93d188ca196c1180" target="_blank" rel="noopener">Nami</a> by <a href="https://sketchfab.com/TheKing7" target="_blank" rel="noopener">TheKing7</a>（移除独立武器，调整裙摆并添加动作）</li>
+      <li><a href="https://sketchfab.com/3d-models/tony-tony-chopper-film-red-ef417c6a6cd145ce8f9d185a75fd8785" target="_blank" rel="noopener">Tony Tony Chopper (Film Red)</a> by <a href="https://sketchfab.com/Cyrone" target="_blank" rel="noopener">Cyrone™</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>（转为 GLB）</li>
     </ul>
     <div><a href="https://sketchfab.com/3d-models/one-piece-brook-59ffa657aae649c4a4338012a0d2aeeb" target="_blank" rel="noopener">Brook</a> by Tigerar1 · <a href="https://sketchfab.com/licenses" target="_blank" rel="noopener">Sketchfab Standard</a></div>
     <small>模型经缩放、着色或动作调整。路飞已改色、去底座。</small>
@@ -1588,6 +1596,15 @@
         '船长，Grok 听出海浪的节拍了！哟嚯嚯嚯！'
       ],
       status: '小提琴已调好音 · 随时可以合奏', pos: [1.5, 1.88], face: .18, headY: 2.75
+    },
+    {
+      id: 'chopper', name: '乔巴 · 反重力', short: '乔巴', sub: '反重力·船医', role: '船医 · AGY',
+      lines: [
+        '我才没有因为被夸奖而高兴呢，混蛋！',
+        '我要成为能治好任何病的医生！',
+        '我要成为万能药！'
+      ],
+      status: '医药箱已备好 · 随时可以出诊', pos: [-.25, 2.05], face: .2, headY: 1.2
     }
   ];
 
@@ -1761,6 +1778,26 @@
     return g;
   }
 
+  function buildChopper(){
+    const g=new THREE.Group(),fur=mat(0xe6ad66),pink=mat(0xff729f),horn=mat(0x78442f);
+    ball(.19,pink,0,.33,0,g,1,1.35,1);
+    ball(.28,fur,0,.65,0,g,1.12,.95,1);
+    ball(.34,BLACK,0,.92,-.04,g,1.18,.8,1);
+    ball(.35,pink,0,.83,.04,g,1.16,.26,1);
+    for(const s of [-1,1]){
+      limb(.09*s,.23,0,.1*s,.06,0,.047,fur,g);
+      ball(.062,BLACK,.1*s,.059,.025,g);
+      limb(.15*s,.38,0,.28*s,.27,.08,.05,fur,g);
+      ball(.035,BLACK,.12*s,.67,.258,g);
+      limb(.31*s,.88,0,.52*s,1.15,0,.048,horn,g);
+      limb(.43*s,1.04,0,.57*s,1.06,0,.037,horn,g);
+      ball(.112,BLACK,.13*s,1,.247,g,1.08,.86,.68);
+      ball(.082,mat(0x3edbc1),.13*s,1,.273,g);
+    }
+    ball(.046,mat(0x234bb6),0,.595,.28,g);
+    return g;
+  }
+
   function buildNami() {
     const g=new THREE.Group(), hair=mat(0xe36a22), dress=mat(0x5656bf);
     for(const side of [-1,1]){
@@ -1911,10 +1948,11 @@
     franky:  { x: -2.6, z: -0.75, face: 0.45, y: 1.03 },
     robin:   { x: -3, z: 1.5, face: 0.85, y: 1.433 },
     nami:    { x: 1.9, z: -.78, face: .45, y: DECK_Y },
-    brook:   { x: -1.45, z: -.75, face: .32, y: DECK_Y }
+    brook:   { x: -1.45, z: -.75, face: .32, y: DECK_Y },
+    chopper: { x: .2, z: 1.85, face: .2, y: DECK_Y }
   };
 
-  var builders = { captain: buildCaptain, zoro: buildZoro, sanji: buildSanji, jinbe: buildJinbe, franky: buildFranky, robin: buildRobin, nami: buildNami, brook: buildBrook };
+  var builders = { captain: buildCaptain, zoro: buildZoro, sanji: buildSanji, jinbe: buildJinbe, franky: buildFranky, robin: buildRobin, nami: buildNami, brook: buildBrook, chopper: buildChopper };
   var crewObjects = {};
   var hitMeshes = [];
   CREW.forEach(function (member, i) {
@@ -1929,7 +1967,8 @@
     obj.traverse(function (child) {
       if (child.isMesh) { child.userData.crewId = member.id; hitMeshes.push(child); }
     });
-    var ring = mesh(new THREE.RingGeometry(0.52, 0.64, 40),
+    const radius=member.id==='chopper'?.38:.64;
+    var ring = mesh(new THREE.RingGeometry(radius*.8125, radius, 40),
       new THREE.MeshBasicMaterial({ color: 0xffc96b, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }),
       member.pos[0], DECK_Y + 0.03, member.pos[1], ship);
     ring.rotation.x = -Math.PI / 2;
@@ -2133,7 +2172,7 @@
   }
   const deckStops=deckMap();
   const brookHeading=-1.68; // Face the lawn from the starboard aisle.
-  const starts={robin:'arch-1',zoro:'quarter1',sanji:'fore-1',jinbe:'balcony1',franky:'grass-1',nami:'grass1',brook:'aisle1'};
+  const starts={robin:'arch-1',zoro:'quarter1',sanji:'fore-1',jinbe:'balcony1',franky:'grass-1',nami:'grass1',brook:'aisle1',chopper:'shade1'};
   const walkers=new Map();
   const range=(a,b)=>a+(b-a)*Math.random();
   const pickIdle=items=>items[Math.floor(Math.random()*items.length)];
@@ -2205,7 +2244,7 @@
     if(!tight && id==='robin')choices.push('stretch','point');
     if(id==='robin' && ['lawn','fore'].includes(node.zone))choices.push('sit');
     if(node.name.startsWith('rail') || node.zone==='balcony'){
-      if(id!=='franky')choices.push('lean','lean');
+      if(id!=='franky' && id!=='chopper')choices.push('lean','lean');
     }
     w.action=pickIdle(choices.filter(x=>x!==w.action)) || 'look';
     w.rest=node.zone==='gallery'?range(4.8,8.2):range(2.6,6.3);
@@ -2328,28 +2367,29 @@
   // Sample the fitted soles in ship space, including morphs and skinning.
   // Move the whole character up onto the highest supporting tread. No
   // changes to native joint tracks or the airborne phases of a run.
-  function groundContact(obj,model,sampleHeight=.72){
+  function groundContact(obj,model,sampleHeight=.72,stepHeight=sampleHeight){
     const samples=[],v=new THREE.Vector3(),matrix=new THREE.Matrix4(),inverse=new THREE.Matrix4();
     model.updateMatrixWorld(true);
     model.traverseVisible(mesh=>{
       if(!mesh.isMesh)return;
-      const indices=[];
+      const soles=[],treads=stepHeight>sampleHeight?[]:soles;
       for(let i=0;i<mesh.geometry.attributes.position.count;i++){
         mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld);
-        if(v.y<sampleHeight)indices.push(i);
+        if(v.y<sampleHeight)soles.push(i);
+        if(treads!==soles && v.y<stepHeight)treads.push(i);
       }
-      if(indices.length)samples.push({mesh,indices});
+      if(treads.length)samples.push({mesh,soles,treads});
     });
-    return function align(onSteps,plant=false){
+    return function align(onSteps,plant=false,clearSteps=false){
       const deck=activeShip?.userData.patrol;
       if(!deck)return;
       obj.parent.updateWorldMatrix(true,false);
       obj.updateMatrixWorld(true);
       inverse.copy(obj.parent.matrixWorld).invert();
       let lift=plant?-Infinity:0;
-      for(const {mesh,indices} of samples){
+      for(const {mesh,soles,treads} of samples){
         matrix.multiplyMatrices(inverse,mesh.matrixWorld);
-        for(const i of indices){
+        for(const i of clearSteps?treads:soles){
           mesh.getVertexPosition(i,v).applyMatrix4(matrix);
           const floor=onSteps?deck.height(v.x,v.z):obj.position.y;
           lift=Math.max(lift,floor-v.y);
@@ -3065,6 +3105,72 @@
 
   // The export includes alternate expressions, hands, boots and a second
   // cigarette for the hand. Keep only the cigarette attached at the mouth.
+  function chopperClips(entry,obj,meshes,clips,state,height){
+    // The six faces share the same surface. Keep normal and smiling
+    // expressions for the scene, with the skill-only syringe stowed.
+    const normal=entry.root.getObjectByName('Object_12');
+    const happy=entry.root.getObjectByName('Object_15');
+    for(const mesh of meshes)mesh.visible=['Object_6','Object_7','Object_8','Object_9'].includes(mesh.name) || mesh===normal;
+    const model=entry.root.parent;
+    // The long plume skews the bounding box. Walk around the foot pivot.
+    model.position.x=model.position.z=0;
+    const mixer=entry.mixer=new THREE.AnimationMixer(entry.root);
+    const action=name=>mixer.clipAction(clips.find(c=>c.name==='pl_chopper_tera01_'+name)).play();
+    const idle=action('idle_a'),run=action('run'),victory=action('victory');
+    run.paused=victory.paused=true;
+    // On the shortest crew member a single riser can reach waist height.
+    const advance=patrol(obj),align=groundContact(obj,model,height*.1,height*.39);
+    const plume=entry.root.getObjectByName('hat_fur_01_019');
+    const plumePose=plume.quaternion.clone();
+    const arms=[];
+    entry.root.traverse(bone=>{
+      if(bone.isBone && /^[LR](Arm|Hand)_/.test(bone.name))
+        arms.push([bone,bone.position.clone(),bone.quaternion.clone()]);
+    });
+    const eye=new THREE.Vector3();
+    function update(dt){
+      const focused=selectedId==='chopper' && closeView && !assignment;
+      const step=reduced?0:Math.min(dt,.18);
+      const move=advance(step,focused);
+      if(focused){
+        eye.copy(flight?.toCam || camera.position);
+        ship.worldToLocal(eye);
+        obj.rotation.y=Math.atan2(eye.x-obj.position.x,eye.z-obj.position.z);
+      }
+      // Four footfalls per run cycle. Use distance to stay in sync on turns.
+      const speed=Math.min(1,move.weight*1.75);
+      run.time=(move.distance/(height*2.6)%1)*run.getClip().duration;
+      const treating=move.action==='treat';
+      const age=treating?assignment.age:0;
+      const finish=treating?(reduced?1:1-THREE.MathUtils.smoothstep(age,3.25,3.6)):0;
+      // Let the doctor turn before the native victory hop. Hold a grounded
+      // pose instead of jumping when reduced motion is requested.
+      victory.time=reduced?1.5:THREE.MathUtils.clamp(age-.45,0,victory.getClip().duration-.001);
+      idle.setEffectiveWeight(1-speed-finish);
+      run.setEffectiveWeight(speed);
+      victory.setEffectiveWeight(finish);
+      happy.visible=finish>.5 && victory.time>.18;
+      normal.visible=!happy.visible;
+      state.animationName=(finish>.5?victory:speed>.5?run:idle).getClip().name;
+      plume.quaternion.copy(plumePose);
+      mixer.update(step);
+      // Swing the long plume clear of the treads behind the runner.
+      plumePose.copy(plume.quaternion);
+      const downhill=-Math.sign(obj.position.x)*Math.sin(obj.rotation.y);
+      plume.rotateX(1.65*move.stairs*THREE.MathUtils.smoothstep(downhill,.15,.8));
+      // Spread the arms for balance on steep treads, clear of the risers.
+      const balance=move.stairs*.85;
+      for(const [bone,pos,rot] of arms){
+        bone.position.lerp(pos,balance);
+        bone.quaternion.slerp(rot,balance);
+      }
+      // Apply the acknowledgement before measuring the soles.
+      model.rotation.x=replyBow('chopper');
+      align(true,!treating && (!speed || move.stairs>.1),move.stairs>0 && speed>0);
+    }
+    return {update};
+  }
+
   function sanjiClips(entry,obj,meshes,clips,requested,state,height) {
     const keep=new Set(['Object_7','Object_11','Object_14','Object_17',
       'Object_18','Object_21','Object_23','Object_26']);
@@ -3363,6 +3469,8 @@
         candidate.rig=namiMotion(model,obj);
       } else if(memberId==='brook' && url.endsWith('/brook.glb')){
         candidate.rig=brookMotion(model,obj);
+      } else if(memberId==='chopper' && url.endsWith('/chopper.glb')){
+        candidate.rig=chopperClips(candidate,obj,meshes,clips,state,height);
       } else if(swordWalk){
         candidate.rig=zoroWalk(model,gltf.scene.children[0],obj);
       } else if (clips.length) {
@@ -3406,7 +3514,8 @@
     franky:  { x: .30, z: -2.26, face: -.12 },
     robin:   { x: .62, z: -.19, face: -.20 },
     nami:    { x: -.22, z: 1.92, face: 0 },
-    brook:   { x: .75, z: 1.12, face: 0 }
+    brook:   { x: .75, z: 1.12, face: 0 },
+    chopper: { x: -.16, z: 1.05, face: 0 }
   };
   var activeShip = null;
   window.__shipModelStatus = { status: 'unloaded' };
@@ -5336,11 +5445,12 @@
       nami: sanjiHeight,
       zoro: sanjiHeight * 1.04,
       brook: sanjiHeight * 1.13,
+      chopper: sanjiHeight * .5,
       jinbe: sanjiHeight * 0.92,
       franky: sanjiHeight * 1.50
     };
     CREW.forEach(function (member) {
-      var file = { captain: 'luffy2', zoro: 'zoro2-opt', sanji: 'sanji2', jinbe: 'deepseek2', franky: 'franky2', robin: 'robin2', nami: 'nami', brook: 'brook' }[member.id];
+      var file = { captain: 'luffy2', zoro: 'zoro2-opt', sanji: 'sanji2', jinbe: 'deepseek2', franky: 'franky2', robin: 'robin2', nami: 'nami', brook: 'brook', chopper: 'chopper' }[member.id];
       // Station supplies the heading. The loader aligns the lowest vertex to its origin.
       loadCrewModel(member.id, 'models/crew/' + file + '.glb',
         { targetHeight: heights[member.id], rotationY: 0, yOffset: 0 }).finally(showProgress);
@@ -5408,7 +5518,7 @@
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'crew-btn';
-    const [identity,job]=member.sub.split(' · ');
+    const [identity,job]=member.sub.split(/ *· */);
     btn.innerHTML = '<b>' + member.short + '</b><span>' + identity +
       (job ? '<span class="job">'+job+'</span>' : '') + '</span>';
     btn.setAttribute('aria-label',member.short+' '+member.sub);
@@ -5422,7 +5532,7 @@
   // and late GLB loads can select the same member again.
   const speechColors={
     captain:'#ff8873', zoro:'#82dfa3', sanji:'#ffd457',
-    jinbe:'#87caff', franky:'#5ae2e9', robin:'#d5afff', nami:'#ffad63', brook:'#ffce52'
+    jinbe:'#87caff', franky:'#5ae2e9', robin:'#d5afff', nami:'#ffad63', brook:'#ffce52', chopper:'#ff91b1'
   };
   const speech=document.createElement('span');
   speech.className='balloon';
@@ -5459,6 +5569,7 @@
   // reserve junctions normally. Time advances with the walkers, not timers.
   const dispatch=document.getElementById('dispatch');
   const duties={
+    chopper:{task:'治疗船员',reply:'交给我！我带上医药箱就来！',action:'treat',done:'包扎好啦！这几天别让伤口碰水哦！'},
     brook:{task:'拉琴助兴',reply:'哟嚯嚯嚯！乐手就位！',action:'violin',done:'各位，跟着琴弓打拍子吧！'},
     nami:{task:'确认风向',reply:'收到！我来找顺风。',action:'horizon',done:'风从右舷来，收紧帆索！'},
     robin:{task:'核对海图',reply:'好，我去查航海日志。',action:'read',done:'找到了，暗礁在岛的北面。'},
@@ -5469,6 +5580,10 @@
   const dutyStations={fore:'前甲板',lawn:'草坪',rail:'舷侧',gallery:'回廊',stern:'船尾',crest:'船首',cabin:'后舱旁',balcony:'露台'};
   let assignment=null,lastWorker=null,autoDispatch=realCrew && params.get('dispatch')==='1';
   if(!realCrew)dispatch.title='进入完整船员场景并随机派活';
+  function replyBow(id){
+    if(reduced || assignment?.phase!=='reply' || assignment.id!==id)return 0;
+    return .125*Math.sin(Math.PI*THREE.MathUtils.smoothstep(assignment.age,.78,1.73));
+  }
   function finishAssignment(){
     if(!assignment)return;
     assignment=null;
@@ -5568,7 +5683,7 @@
   function crewOffset(id,out){
     const {x,z}=crewObjects[id].position;
     const {smoothstep,lerp}=THREE.MathUtils;
-    const distance=id==='franky'?5:id==='zoro'?4:id==='sanji'?3.32:3.44;
+    const distance=id==='chopper'?(assignment?2.65:1.88):id==='franky'?5:id==='zoro'?4:id==='sanji'?3.32:3.44;
     if(!reduced && assignment && (assignment.phase==='delegate' || assignment.phase==='reply')){
       const target=crewObjects[id==='zoro'?assignment.id:'zoro'].position;
       const angle=Math.atan2(target.x-x,target.z-z)+(id==='zoro'?-.78:.58);
@@ -5607,7 +5722,7 @@
       eye.copy(target).add(offset);
       const clear=[.57,0,-.7].every(height=>{
         dir.copy(target).sub(eye);
-        dir.y+=height;
+        dir.y+=height*(id==='chopper'?.5:1);
         probe.far=dir.length()-.19;
         probe.set(eye,dir.normalize());
         return !probe.intersectObjects(blockers,true).length;
@@ -5655,8 +5770,9 @@
       if(rig && activeShip?.userData.sunny){
         const offset=crewOffset(id,new THREE.Vector3());
         if(id==='franky')targetPos.y=world.y+1.5;
+        if(id==='chopper' && assignment)targetPos.y+=.17;
         const speaking=assignment && ['delegate','reply'].includes(assignment.phase);
-        if(speaking || id==='sanji' && !assignment)clearCrewView(id,targetPos,offset);
+        if(speaking || (id==='sanji' || id==='chopper') && !assignment)clearCrewView(id,targetPos,offset);
         camPos.copy(targetPos).add(offset);
         flyTo(camPos,targetPos);
         followCrew={id,world,offset};
@@ -5979,7 +6095,8 @@
       const speaking=speech.parentElement===el;
       if(speaking){
         // Project the tail tip in model space so its gap scales with zoom.
-        const height=obj.userData.labelHeight;
+        const hop=member.id==='chopper' && assignment?.phase==='work' && assignment.age<1.65 && !reduced;
+        const height=hop ? obj.userData.labelHeight*1.55 : obj.userData.labelHeight;
         obj.localToWorld(projV.set(0,height==null ? member.headY+.4 : height+.13,0));
       }else if (obj.userData.labelHeight == null) {
         obj.getWorldPosition(projV);
@@ -7867,7 +7984,7 @@
         if(assignment && !reduced){
           const {phase,age,id}=assignment;
           if(fixedCaptain && phase==='captain')obj.rotation.y+=.29*Math.sin(Math.PI*age/2.7);
-          if(member.id===id && phase==='reply')obj.rotateX(.125*Math.sin(Math.PI*THREE.MathUtils.smoothstep(age,.78,1.73)));
+          if(member.id===id && phase==='reply' && id!=='chopper')obj.rotateX(replyBow(id));
         }
         ring.position.copy(obj.position).y+=.03;
       });
@@ -7895,7 +8012,7 @@
         followCrew.world.add(followDelta);
         const eye=flight ? flight.toCam : camera.position;
         eye.add(followDelta);
-        if(assignment ? !['delegate','reply'].includes(assignment.phase) : followCrew.id!=='sanji'){
+        if(assignment ? !['delegate','reply'].includes(assignment.phase) : !['sanji','chopper'].includes(followCrew.id)){
           eye.sub(followCrew.offset).add(crewOffset(followCrew.id,followCrew.offset));
         }
         (flight ? flight.toTg : controls.target).add(followDelta);
