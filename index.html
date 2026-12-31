@@ -472,7 +472,7 @@
 </div>
 
 <header class="plate" id="title-plate">
-  <h1>万里<span class="sun">阳光</span>号<span class="version">v38</span></h1>
+  <h1>万里<span class="sun">阳光</span>号<span class="version">v43</span></h1>
   <p>拖动旋转视角，滚轮或双指缩放。点击船员听他说话，轻点海面泛起涟漪。</p>
 </header>
 
@@ -508,8 +508,10 @@
     Sketchfab · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0 署名许可</a>
     <ul>
       <li><a href="https://sketchfab.com/3d-models/thousand-sunny-cfa15cf0499c4e7dac61cd58905c5e27" target="_blank" rel="noopener">Thousand Sunny</a> by serienreviewer</li>
-      <li><a href="https://sketchfab.com/3d-models/luffy-gear-5-figure-ce83627a46e94367b7f66d7ebaf7cfb9" target="_blank" rel="noopener">Luffy</a> by LR-Scans</li>
-      <li><a href="https://sketchfab.com/3d-models/zoro-2488d3fd110b4587995682a5298276fd" target="_blank" rel="noopener">Zoro</a> by kurnia lab (Ranah3D_Lab)</li>
+      <li><a href="https://sketchfab.com/3d-models/monkey-d-luffy-gear-5-254bcf760e36447b96e93de956ab94c4" target="_blank" rel="noopener">Monkey D. Luffy (Gear 5)</a> by <a href="https://sketchfab.com/Cyrone" target="_blank" rel="noopener">Cyrone™</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>（GLB 转换、部件显隐与动作调整）</li>
+      <li><a href="https://sketchfab.com/3d-models/luffy-gear-5-figure-ce83627a46e94367b7f66d7ebaf7cfb9" target="_blank" rel="noopener">Luffy</a> by LR-Scans（旧版备用）</li>
+      <li><a href="https://sketchfab.com/3d-models/zoro-2488d3fd110b4587995682a5298276fd" target="_blank" rel="noopener">Zoro</a> by kurnia lab (Ranah3D_Lab)（旧版与脸部参考）</li>
+      <li><a href="https://sketchfab.com/3d-models/roronoa-zoro-post-timeskip-533adf71b6d546d094b1d5481f12b578" target="_blank" rel="noopener">Roronoa Zoro (Post timeskip)</a> by <a href="https://sketchfab.com/Cyrone" target="_blank" rel="noopener">Cyrone™</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>（GLB 转换、脸部重绘、材质与动作调整）</li>
       <li><a href="https://sketchfab.com/3d-models/one-piece-bounty-rush-sanji-onigashima-cafacdebb75a4be782770c359fffa8cb" target="_blank" rel="noopener">Sanji</a> by Primalfrom12 (emperor_prime)</li>
       <li><a href="https://sketchfab.com/3d-models/deepseek-chan-4c6608ffc47047cab78f0c91ff038e39" target="_blank" rel="noopener">DeepSeek-chan</a> by xunbile</li>
       <li><a href="https://sketchfab.com/3d-models/franky-e3c912473c2b4c64bc1f0aed3c7e2fc5" target="_blank" rel="noopener">Franky</a> by Cyrone™</li>
@@ -3103,8 +3105,126 @@
     }};
   }
 
-  // The export includes alternate expressions, hands, boots and a second
-  // cigarette for the hand. Keep only the cigarette attached at the mouth.
+  // Cyrone's numbered clips come in matching attack / recovery pairs.
+  // Sample them on a single clock so a low frame rate can't skip the return.
+  function zoroClips(entry,obj,clips,state){
+    const {clamp,smoothstep}=THREE.MathUtils;
+    const mixer=entry.mixer,model=entry.root.parent;
+    const action=code=>mixer.clipAction(clipByCode(code)).setEffectiveTimeScale(0).setEffectiveWeight(0).play();
+    function clipByCode(code){return clips.find(c=>c.name===code+'_Low');}
+    const idle=action('0011'),run=action('0111'),signal=action('0041');
+    const head=entry.root.getObjectByName('Bip001_Head_027');
+    const advance=patrol(obj),align=groundContact(obj,model,.25);
+    const nod=head.quaternion.clone();
+    // The two low sweeps in 3123 put the blade tips below the soles.
+    // Pivot only the affected swords at the grip, leaving both boots planted.
+    const tips=[['Object_10',1056],['Object_14',719]].map(([name,index])=>{
+      const mesh=entry.root.getObjectByName(name);
+      const grip=mesh.skeleton.bones[mesh.geometry.attributes.skinIndex.getX(index)];
+      return {mesh,index,grip};
+    });
+    const point=new THREE.Vector3(),up=new THREE.Vector3(),axis=new THREE.Vector3();
+    function clearBlades(){
+      const deck=activeShip?.userData.patrol;
+      if(!deck)return;
+      obj.updateMatrixWorld(true);
+      for(const {mesh,index,grip} of tips){
+        mesh.getVertexPosition(index,point);
+        ship.worldToLocal(mesh.localToWorld(point));
+        const lift=deck.height(point.x,point.z)+.015-point.y;
+        if(lift<=0)continue;
+        up.copy(point).y+=lift;
+        grip.worldToLocal(ship.localToWorld(up));
+        grip.worldToLocal(ship.localToWorld(point));
+        axis.crossVectors(point,up).normalize();
+        const vertical=up.sub(point),reach=point.length();
+        const rise=vertical.length()/reach,y=point.dot(vertical.normalize())/reach;
+        grip.rotateOnAxis(axis,Math.acos(clamp(y,-1,1))-Math.acos(clamp(y+rise,-1,1)));
+      }
+    }
+    const eye=new THREE.Vector3();
+    const shows=[
+      // rate, camera-relative turn, still frame for reduced motion, clips
+      [.88,.42,.52,'3011','3012'],
+      [.82,.38,.29,'3211','3212'],
+      [.94,-.48,1.25,'3121','3122','3123'],
+      [.73,.8,.62,'3031','3032'],
+      [1.24,-.24,3.75,'0041','0042']
+    ].map(([rate,turn,still,...codes])=>({
+      rate,turn,still,parts:codes.map(action),
+      duration:codes.reduce((sum,code)=>sum+clipByCode(code).duration,0)
+    }));
+    let bag=[],last,show=null,pending=false,next=range(24,44),time=0,speed=0;
+    function perform(){if(!assignment)pending=true;}
+    function begin(){
+      if(!bag.length)bag=shows.slice();
+      last=show=pickIdle(bag.filter(s=>s!==last));
+      bag.splice(bag.indexOf(show),1);
+      time=reduced?show.still:0;
+      next=range(24,44);
+      pending=false;
+    }
+    function update(dt,t){
+      const step=reduced?0:Math.min(dt,.1);
+      const w=walkers.get('zoro'),focused=selectedId==='zoro' && closeView && !assignment;
+      if(!focused)pending=false;
+      if(assignment || (reduced && !focused))show=null;
+      if(w && !assignment && !pending && !show)next-=step;
+      if(pending && (!show || reduced) && (!flight || reduced || performance.now()-flight.t0>=flight.dur*.85)){
+        begin();
+      }else if(!reduced && !assignment && !pending && !show && w && next<=0 &&
+               !w.route.length && w.elapsed>.4 && w.rest>0){
+        begin();
+      }
+      const paused=pending || !!show;
+      const move=advance(step,paused);
+      if(focused && paused){
+        ship.worldToLocal(eye.copy(flight?.toCam || camera.position));
+        const face=Math.atan2(eye.x-obj.position.x,eye.z-obj.position.z)+(show?.turn || 0);
+        obj.rotation.y=w?obj.rotation.y+clamp(wrapTurn(face-obj.rotation.y),-step*5,step*5):face;
+        if(w)w.angle=obj.rotation.y-activeShip.userData.patrol.yaw;
+      }
+      let pose,blend=0;
+      if(show){
+        time+=step*show.rate;
+        if(time>=show.duration)show=null;
+        else{
+          let local=time;
+          for(const part of show.parts){
+            if(local<part.getClip().duration){pose=part;break;}
+            local-=part.getClip().duration;
+          }
+          pose.time=local;
+          blend=reduced?1:smoothstep(time,0,.14)*smoothstep(show.duration-time,0,.3);
+        }
+      }else if(assignment?.phase==='delegate'){
+        // Point the raised sword at the order, then settle back to guard.
+        const age=assignment.age;
+        pose=signal;
+        pose.time=reduced?1.32:Math.min(1.52,.45+age*.68);
+        blend=reduced?1:smoothstep(Math.min(age,3-age),0,.46);
+      }
+      speed+=clamp(move.weight-speed,-step*6,step*6);
+      const stride=speed*(1-blend);
+      idle.time=(idle.time+step)%idle.getClip().duration;
+      idle.setEffectiveWeight(1-stride-blend);
+      run.time=(move.distance/2.07%1)*run.getClip().duration;
+      run.setEffectiveWeight(stride);
+      pose?.setEffectiveWeight(blend);
+      state.animationName=(blend?pose:stride>.5?run:idle).getClip().name;
+      head.quaternion.copy(nod);
+      mixer.update(0);
+      nod.copy(head.quaternion);
+      pose?.setEffectiveWeight(0);
+      const rest=paused?0:move.amount;
+      model.rotation.x=move.action==='lean'?.23*rest:0;
+      if(move.action==='nap')head.rotateZ(-rest*(.31+.048*Math.sin(t*2)));
+      align(true,true);
+      if(state.animationName==='3123_Low')clearBlades();
+    }
+    return {update,perform};
+  }
+
   function chopperClips(entry,obj,meshes,clips,state,height){
     // The six faces share the same surface. Keep normal and smiling
     // expressions for the scene, with the skill-only syringe stowed.
@@ -3115,9 +3235,45 @@
     // The long plume skews the bounding box. Walk around the foot pivot.
     model.position.x=model.position.z=0;
     const mixer=entry.mixer=new THREE.AnimationMixer(entry.root);
-    const action=name=>mixer.clipAction(clips.find(c=>c.name==='pl_chopper_tera01_'+name)).play();
+    // The attack root travels up to 7.8 units. Patrol alone owns travel.
+    // Keep the pelvis sway, but shorten the forward lunge and high jumps
+    // for the deck and the space below the speech bubble.
+    function action(name,inPlace=false){
+      let clip=clips.find(c=>c.name==='pl_chopper_tera01_'+name);
+      if(inPlace){
+        clip=clip.clone();
+        clip.tracks=clip.tracks.filter(t=>t.name!=='world_joint_05.position');
+        const hips=clip.tracks.find(t=>t.name==='Body_Pelvis_00.position').values;
+        for(let i=0;i<hips.length;i+=3){
+          if(hips[i+1]>.25)hips[i+1]=.25+(hips[i+1]-.25)*.65;
+          hips[i+2]=.09*Math.tanh(hips[i+2]/.09);
+        }
+      }
+      const a=mixer.clipAction(clip).setEffectiveWeight(0).play();
+      a.paused=name!=='idle_a';
+      return a;
+    }
     const idle=action('idle_a'),run=action('run'),victory=action('victory');
-    run.paused=victory.paused=true;
+    const shows=[
+      {name:'opening',clip:action('opening'),rate:1},
+      {name:'victory',clip:victory,rate:1},
+      {name:'skill_a',clip:action('skill_a',true),rate:.85},
+      {name:'combo_a',clip:action('combo_a',true),rate:.65},
+      {name:'combo_c',clip:action('combo_c',true),rate:.56},
+      {name:'jump',clip:action('jump',true),landing:action('jump_end',true),rate:.68}
+    ];
+    let remaining=[],last=null,show=null,pending=false,elapsed=0,next=range(20,40);
+    function perform(){pending=true;}
+    function begin(source){
+      if(!remaining.length)remaining=shows.slice();
+      show=pickIdle(remaining.filter(s=>s!==last));
+      remaining.splice(remaining.indexOf(show),1);
+      last=show;
+      elapsed=0;
+      pending=false;
+      next=range(20,40);
+      console.info('[chopper]',source,show.name);
+    }
     // On the shortest crew member a single riser can reach waist height.
     const advance=patrol(obj),align=groundContact(obj,model,height*.1,height*.39);
     const plume=entry.root.getObjectByName('hat_fur_01_019');
@@ -3127,18 +3283,36 @@
       if(bone.isBone && /^[LR](Arm|Hand)_/.test(bone.name))
         arms.push([bone,bone.position.clone(),bone.quaternion.clone()]);
     });
-    const eye=new THREE.Vector3();
+    const eye=new THREE.Vector3(),hips=entry.root.getObjectByName('Body_Pelvis_00');
+    const head=entry.root.getObjectByName('Head_Face_014'),headPose=head.quaternion.clone();
+    const {smoothstep,clamp}=THREE.MathUtils;
+    let speed=0;
     function update(dt){
       const focused=selectedId==='chopper' && closeView && !assignment;
       const step=reduced?0:Math.min(dt,.18);
-      const move=advance(step,focused);
-      if(focused){
+      const w=walkers.get('chopper');
+      if(!focused)pending=false;
+      if(w && !assignment && !pending)next-=step;
+      if(assignment?.id==='chopper' || (reduced && !focused))show=null;
+      // Coalesce rapid taps. Let the camera arrive before the first pose.
+      if(pending && (!show || reduced) && (!flight || reduced || performance.now()-flight.t0>=flight.dur*.85)){
+        begin('click');
+      }else if(!reduced && !assignment && !pending && !show && w && next<=0 &&
+               !w.route.length && w.elapsed>.4 && w.rest>0){
+        begin('rest');
+      }
+      const paused=pending || !!show;
+      const move=advance(step,paused);
+      if(focused && paused){
         eye.copy(flight?.toCam || camera.position);
         ship.worldToLocal(eye);
-        obj.rotation.y=Math.atan2(eye.x-obj.position.x,eye.z-obj.position.z);
+        const face=Math.atan2(eye.x-obj.position.x,eye.z-obj.position.z);
+        obj.rotation.y=w?obj.rotation.y+clamp(wrapTurn(face-obj.rotation.y),-step*5,step*5):face;
+        // Resume the reserved route from this heading, without snapping back.
+        if(w)w.angle=obj.rotation.y-activeShip.userData.patrol.yaw;
       }
       // Four footfalls per run cycle. Use distance to stay in sync on turns.
-      const speed=Math.min(1,move.weight*1.75);
+      speed+=clamp(Math.min(1,move.weight*1.75)-speed,-step*7,step*7);
       run.time=(move.distance/(height*2.6)%1)*run.getClip().duration;
       const treating=move.action==='treat';
       const age=treating?assignment.age:0;
@@ -3146,32 +3320,53 @@
       // Let the doctor turn before the native victory hop. Hold a grounded
       // pose instead of jumping when reduced motion is requested.
       victory.time=reduced?1.5:THREE.MathUtils.clamp(age-.45,0,victory.getClip().duration-.001);
-      idle.setEffectiveWeight(1-speed-finish);
-      run.setEffectiveWeight(speed);
+      let pose=null,blend=0;
+      if(show){
+        elapsed+=step;
+        const split=show.clip.getClip().duration;
+        const duration=(split+(show.landing?.getClip().duration || 0))/show.rate;
+        const time=reduced?split*.45:elapsed*show.rate;
+        pose=show.landing && time>=split?show.landing:show.clip;
+        pose.time=clamp(time-(pose===show.landing?split:0),0,pose.getClip().duration-.001);
+        blend=reduced?1:smoothstep(elapsed,0,.14)*smoothstep(duration-elapsed,0,.24);
+        if(elapsed>=duration)show=null;
+      }
+      const base=(1-blend)*(1-finish);
+      idle.setEffectiveWeight((1-speed)*base);
+      run.setEffectiveWeight(speed*base);
       victory.setEffectiveWeight(finish);
-      happy.visible=finish>.5 && victory.time>.18;
+      pose?.setEffectiveWeight(blend);
+      happy.visible=finish>.5 && victory.time>.18 || blend>.5 && ['victory','jump','opening'].includes(show.name);
       normal.visible=!happy.visible;
-      state.animationName=(finish>.5?victory:speed>.5?run:idle).getClip().name;
+      state.animationName=(blend>0?pose:finish>.5?victory:speed>.5?run:idle).getClip().name;
+      head.quaternion.copy(headPose);
       plume.quaternion.copy(plumePose);
       mixer.update(step);
+      pose?.setEffectiveWeight(0);
+      // The brim sweeps below the soles when tucking for takeoff and landing.
+      headPose.copy(head.quaternion);
+      if(show?.name==='jump')head.rotateX(-.2*blend*(1-smoothstep(hips.position.y,.15,.29)));
+      obj.userData.hop=show && !reduced?Math.max(0,hips.position.y-.14)*height:0;
       // Swing the long plume clear of the treads behind the runner.
       plumePose.copy(plume.quaternion);
       const downhill=-Math.sign(obj.position.x)*Math.sin(obj.rotation.y);
       plume.rotateX(1.65*move.stairs*THREE.MathUtils.smoothstep(downhill,.15,.8));
       // Spread the arms for balance on steep treads, clear of the risers.
-      const balance=move.stairs*.85;
+      const balance=move.stairs*.85*(1-blend);
       for(const [bone,pos,rot] of arms){
         bone.position.lerp(pos,balance);
         bone.quaternion.slerp(rot,balance);
       }
       // Apply the acknowledgement before measuring the soles.
       model.rotation.x=replyBow('chopper');
-      align(true,!treating && (!speed || move.stairs>.1),move.stairs>0 && speed>0);
+      align(true,(reduced || !show) && !treating && (!speed || move.stairs>.1),!!show || move.stairs>0 && speed>0);
     }
-    return {update};
+    return {update,perform};
   }
 
   function sanjiClips(entry,obj,meshes,clips,requested,state,height) {
+    // The export includes alternate expressions, hands, boots and a second
+    // cigarette for the hand. Keep only the cigarette attached at the mouth.
     const keep=new Set(['Object_7','Object_11','Object_14','Object_17',
       'Object_18','Object_21','Object_23','Object_26']);
     meshes.forEach(m=>{m.visible=keep.has(m.name);});
@@ -3198,38 +3393,108 @@
     state.animationName=clip.name;
     mixer.update(0);
 
-    const advance=patrol(obj),align=groundContact(obj,entry.root.parent);
+    const {clamp,smoothstep}=THREE.MathUtils;
+    // Clone victory too, so the cigarette pose can keep its own sample time.
+    // Only patrol moves the root. Compress the aerial kicks to fit the close-up.
+    function inPlace(name){
+      const clip=clips.find(c=>c.name==='pl_sanji_atta01_'+name).clone();
+      clip.tracks=clip.tracks.filter(t=>t.name!=='world_joint_00.position');
+      const hips=clip.tracks.find(t=>t.name==='Body_Pelvis_01.position').values;
+      for(let i=0;i<hips.length;i+=3){
+        if(hips[i+1]>1)hips[i+1]=1+.36*Math.tanh((hips[i+1]-1)/.36);
+        hips[i+2]=.23*Math.tanh(hips[i+2]/.23);
+      }
+      return mixer.clipAction(clip).setEffectiveWeight(0).setEffectiveTimeScale(0).play();
+    }
+    const shows=[
+      {name:'skill_a',rate:1,turn:.65},
+      {name:'skill_b',rate:.78,turn:1.23},
+      {name:'combo_a',rate:.55,turn:-1.05},
+      {name:'combo_b',rate:.68,turn:-.84},
+      {name:'combo_c',rate:.55,turn:1.08},
+      {name:'victory',rate:1,turn:-.12},
+      {name:'jump',rate:.72,turn:-.68,landing:inPlace('jump_end')}
+    ];
+    for(const s of shows)s.pose=inPlace(s.name);
+    let remaining=[],last=null,show=null,pending=false,elapsed=0,next=range(20,40);
+    function perform(){if(!requested)pending=true;}
+    function begin(source){
+      if(!remaining.length)remaining=shows.slice();
+      show=pickIdle(remaining.filter(s=>s!==last));
+      remaining.splice(remaining.indexOf(show),1);
+      last=show;
+      pending=false;
+      elapsed=0;
+      next=range(20,40);
+      console.info('[sanji]',source,show.name);
+    }
+    // The spinning combo can put the hands and head below the soles.
+    const advance=patrol(obj),align=groundContact(obj,entry.root.parent,.72,Infinity);
+    const eye=new THREE.Vector3();
+    let speed=0;
     function update(dt) {
       const step=reduced?0:Math.min(dt,.1);
       const focused=selectedId==='sanji' && closeView && !assignment;
-      const move=advance(step,focused || !!requested);
-      const takingBreak=focused || move.action==='smoke';
+      const w=walkers.get('sanji');
+      if(!focused)pending=false;
+      if(assignment?.id==='sanji' || (reduced && !focused))show=null;
+      if(w && !assignment && !pending)next-=step;
+      // Queue one more tap at most. Wait for the camera before the first kick.
+      if(pending && (!show || reduced) && (!flight || reduced || performance.now()-flight.t0>=flight.dur*.85)){
+        begin('click');
+      }else if(!requested && !reduced && !assignment && !pending && !show && w && next<=0 &&
+               !w.route.length && w.elapsed>.4 && w.rest>0){
+        begin('rest');
+      }
+      const paused=pending || !!show;
+      const move=advance(step,paused || !!requested);
+      if(focused && (paused || requested)){
+        ship.worldToLocal(eye.copy(flight?.toCam || camera.position));
+        const face=Math.atan2(eye.x-obj.position.x,eye.z-obj.position.z)+(show?.turn ?? -.12);
+        obj.rotation.y=w?obj.rotation.y+clamp(wrapTurn(face-obj.rotation.y),-step*5,step*5):face;
+        if(w)w.angle=obj.rotation.y-activeShip.userData.patrol.yaw;
+      }
+      let pose=null,blend=0;
+      if(show){
+        elapsed+=step;
+        const split=show.pose.getClip().duration;
+        const duration=(split+(show.landing?.getClip().duration || 0))/show.rate;
+        const time=reduced?split*.45:elapsed*show.rate;
+        pose=show.landing && time>=split?show.landing:show.pose;
+        pose.time=clamp(time-(pose===show.landing?split:0),0,pose.getClip().duration-.001);
+        blend=reduced?1:smoothstep(elapsed,0,.15)*smoothstep(duration-elapsed,0,.24);
+        if(elapsed>=duration)show=null;
+      }
+      const base=1-blend;
+      const takingBreak=move.action==='smoke';
       smokeTime=takingBreak?(smokeTime+step)%5:0;
-      const draw=takingBreak?1-THREE.MathUtils.smoothstep(Math.min(smokeTime,5-smokeTime),1.25,2.1):0;
+      speed+=clamp(move.weight*(1-.4*move.stairs)-speed,-step*7,step*7);
+      const stride=running?speed*base:0;
+      const rest=base-stride;
+      const smoke=rest*(takingBreak?move.amount:Number(clip===home));
+      const draw=takingBreak?smoke*(1-smoothstep(Math.min(smokeTime,5-smokeTime),1.25,2.1)):0;
       puff.time=2.30+.095*Math.sin(smokeTime*2*Math.PI/5);
       puff.setEffectiveWeight(draw);
-      const weight=running?move.weight*(1-.4*move.stairs):Number(clip===run && !focused);
-      if(focused){
-        // Keep the face turned toward the lens even when orbiting by hand.
-        const eye=ship.worldToLocal((flight?.toCam || camera.position).clone());
-        obj.rotation.y=Math.atan2(eye.x-obj.position.x,eye.z-obj.position.z)-.12;
-      }
-      const showHand=takingBreak || clip===home;
+      const showHand=blend>.5?show.name==='victory':smoke>.4;
       openHand.visible=!showHand;
       smokeHand.visible=showHand;
-      smoking.setEffectiveWeight(Number(showHand)-draw);
-      if(clip!==home)standing.setEffectiveWeight(takingBreak?0:1-weight*Number(!!running));
+      smoking.setEffectiveWeight(smoke-draw);
+      if(clip!==home)standing.setEffectiveWeight(rest-smoke);
       if(running){
         running.time=(move.distance/2.1%1)*run.duration;
-        running.setEffectiveWeight(weight);
+        running.setEffectiveWeight(stride);
       }
-      state.animationName=draw>.5?puff.getClip().name:showHand?home.name:weight>.5?run.name:clip.name;
+      pose?.setEffectiveWeight(blend);
+      state.animationName=blend?pose.getClip().name:draw>.5?puff.getClip().name:showHand?home.name:stride>.5?run.name:clip.name;
       mixer.update(step);
-      entry.root.parent.rotation.x=move.action==='lean'?.22*move.amount:0;
-      align(move.stairs,move.stairs || !weight);
-      flame.update(step,weight);
+      pose?.setEffectiveWeight(0);
+      entry.root.parent.rotation.x=move.action==='lean'?.22*move.amount*base:0;
+      obj.userData.hop=show?Math.max(0,bones.Body_Pelvis.position.y-.98)*height*.55:0;
+      const runWeight=running?stride:Number(clip===run && !focused);
+      align(move.stairs || !!show,!show && (move.stairs || !runWeight),!!show);
+      flame.update(step,runWeight);
     }
-    return {update,smoke(){smokeTime=0;},flame:flame.root,dispose(){flame.root.removeFromParent();}};
+    return {update,perform,flame:flame.root,dispose(){flame.root.removeFromParent();}};
   }
 
   function frankyMotion(model,obj,height) {
@@ -3338,6 +3603,183 @@
     return {update,superPose(){pending=true;}};
   }
 
+  // The source has 34 named alternatives but no visibility curves. Time is
+  // local to the source clip, in seconds. Each slot owns the whole limb.
+  function captainParts(name,time){
+    const f=time*30;
+    const wheel=name==='run' || (name==='combo_b' && f>=18 && f<23) ||
+      (name==='combo_c' && f>=4 && f<32);
+    let face=11,left=[17,22],right=[25,32];
+    switch(name){
+      case 'opening':
+        if(f>=12 && f<61){face=12;left=[17,23];right=[25,35];}
+        break;
+      case 'victory': case 'victory_lp': case 'idlehome_a':
+        face=12;
+        break;
+      case 'combo_a':
+        face=9;
+        if(f>=10 && f<24)left=[20];
+        if(f>=10 && f<14)right=[30];
+        break;
+      case 'combo_b': case 'combo_b_change':
+        face=9;
+        if(f<(name==='combo_b'?3:2))left=[20];
+        break;
+      case 'boost': case 'combo_c': case 'combo_b_change_end':
+        face=9;
+        break;
+      case 'skill_a':
+        face=14;
+        if(f>=21 && f<33)right=[25,33,37];
+        else if(f>=33 && f<47)right=[25,34];
+        break;
+      case 'skill_b':
+        face=9;
+        break;
+      case 'skill_b_s':
+        face=9;
+        if(f>=8 && f<55){
+          left=[20];
+          // The 01 variant splits at the wrist under this skeleton.
+          right=[28];
+        }
+        break;
+      case 'flagget': case 'flagget_lp': case 'flagget_end':
+        left=[19];right=[29];
+        break;
+      case 'slammed': case 'down': case 'blownback_lp': case 'blownback_end':
+        face=13;
+        left=[17,23];right=[25,34];
+        break;
+      case 'damage': case 'down_end': case 'lose': case 'lose_lp':
+      case 'stun': case 'electric_shock': case 'shake':
+        face=10;
+        left=[17,23];right=[25,34];
+        break;
+    }
+    return [6,15,16,39,face,...(face===13?[21,31]:[]),...left,...right,...(wheel?[7,8]:[24,36,38])];
+  }
+
+  function captainClips(entry,obj,clips,state,offset){
+    const {root,mixer}=entry,model=root.parent;
+    const parts=[];
+    root.traverse(m=>{
+      if(!m.isMesh)return;
+      parts[Number(m.name.slice(7))]=m;
+      m.material.emissiveMap=m.material.map;
+      m.material.emissive.setRGB(.26,.24,.22);
+      // The bind-pose sphere misses the legs during flips.
+      m.frustumCulled=false;
+    });
+
+    function action(name){
+      const clip=THREE.AnimationClip.findByName(clips,'pl_luffy_fift01_'+name).clone();
+      clip.tracks=clip.tracks.filter(t=>t.name!=='world_joint_07.position');
+      if(name==='boost'){
+        // Let the wrist yield on impact instead of lifting both sandals.
+        const wrist=clip.tracks.find(t=>t.name==='RHand_Palm_064.position');
+        for(let i=0;i<wrist.times.length;i++){
+          const f=wrist.times[i]*30;
+          wrist.values[i*3]+=.012*THREE.MathUtils.smoothstep(Math.min(f-6,19-f),0,4);
+        }
+      }
+      if(name==='skill_a'){
+        // Shorten only the bolt about the grip, preserving its growth.
+        const bolt=clip.tracks.find(t=>t.name==='r_weapon_thunder_01_joint_065.scale');
+        for(let i=0;i<bolt.values.length;i++)bolt.values[i]*=.48;
+      }
+      // In combo A frames 1–9 the planted left leg extends onto the
+      // bow steps. Keep the calf and heel at their normal maximum lengths
+      // and ease the wind-up forward, clear of the first riser.
+      if(name==='combo_a'){
+        for(const track of clip.tracks){
+          const v=track.values;
+          if(track.name==='Body_Pelvis_08.position'){
+            for(let i=0;i<track.times.length;i++){
+              const f=track.times[i]*30;
+              v[i*3+2]+=.24*THREE.MathUtils.smoothstep(f,0,3)*THREE.MathUtils.smoothstep(12-f,0,4);
+            }
+          }
+          const limit={'LLeg_Calf_070.position':.4,'LFoot_Heel_072.position':.46}[track.name];
+          if(limit)for(let i=1;i<v.length;i+=3)v[i]=Math.max(-limit,v[i]);
+        }
+      }
+      return mixer.clipAction(clip).setEffectiveTimeScale(0).setEffectiveWeight(0).play();
+    }
+    const idle=action('idle_a');
+    const shows=[
+      // Playback speed, reduced-motion frame (seconds), source segments.
+      [.92,1.15,'opening'],[.86,.92,'victory'],[.74,.82,'boost'],
+      [.53,.43,'combo_a'],[.62,.3,'combo_b'],[.64,.65,'combo_c'],
+      [.78,.88,'skill_a'],[.78,.41,'jump','jump_lp','jump_end']
+    ].map(([rate,still,...names])=>{
+      const poses=names.map(action);
+      return {rate,still,poses,duration:poses.reduce((s,a)=>s+a.getClip().duration,0)};
+    });
+
+    let bag=[],last,show=null,pending=false,time=0;
+    function perform(){if(!assignment)pending=true;}
+    function update(dt){
+      const step=reduced?0:Math.min(dt,.1);
+      const focused=closeView && selectedId==='captain' && !assignment;
+      if(!focused)pending=false;
+      if(assignment || (reduced && !focused))show=null;
+      if(pending && (!show || reduced) && (!flight || reduced || performance.now()-flight.t0>=flight.dur*.85)){
+        if(!bag.length)bag=shows.slice();
+        last=show=pickIdle(bag.filter(s=>s!==last));
+        bag.splice(bag.indexOf(show),1);
+        time=reduced?show.still:0;
+        pending=false;
+      }
+      if(show){
+        time+=step*show.rate;
+        if(time>=show.duration)show=null;
+      }
+      let pose,blend=0;
+      if(show){
+        let local=time;
+        for(const segment of show.poses){
+          if(local<segment.getClip().duration){pose=segment;break;}
+          local-=segment.getClip().duration;
+        }
+        pose.time=local;
+        blend=reduced?1:THREE.MathUtils.smoothstep(time,0,.13)*THREE.MathUtils.smoothstep(show.duration-time,0,.22);
+        pose.setEffectiveWeight(blend);
+      }
+      idle.time=(idle.time+step)%idle.getClip().duration;
+      idle.setEffectiveWeight(1-blend);
+      mixer.update(0);
+      pose?.setEffectiveWeight(0);
+      state.animationName=(pose || idle).getClip().name;
+      const name=state.animationName.slice('pl_luffy_fift01_'.length);
+      const visible=captainParts(blend>.5?name:'idle_a',pose?.time || 0);
+      for(const mesh of parts)if(mesh)mesh.visible=false;
+      for(const i of visible){
+        parts[i].visible=true;
+        parts[i].boundingSphere=null; // Recompute on the next pick.
+      }
+
+      // Fit each pose to the flat foredeck without moving the station or
+      // scaling the figure. Keep a little airtime for intentional leaps.
+      model.position.y=0;
+      model.updateMatrixWorld(true);
+      const unit=parts[6].matrixWorld.getMaxScaleOnAxis();
+      let low=Infinity,high=-Infinity;
+      for(const i of visible){
+        const m=parts[i];
+        m.computeBoundingBox();
+        low=Math.min(low,m.boundingBox.min.y*unit);
+        high=Math.max(high,m.boundingBox.max.y*unit);
+      }
+      const lift=show && name!=='boost' && !parts[8].visible ?
+        Math.min(.46,Math.max(0,low-.025))*blend:0;
+      model.position.y=offset-low+lift;
+      obj.userData.hop=Math.max(0,high+model.position.y-(obj.userData.labelHeight ?? 0));
+    }
+    return {update,perform};
+  }
+
   // LR-Scans' figure, smoke, lightning and display stand form one scanned
   // surface. Work in the upright GLB frame before fitting it to the station.
   function finishCaptain(root){
@@ -3421,24 +3863,48 @@
       // Measure off the ship so its motion and selection scale do not affect fitting.
       var model = new THREE.Group();
       const swordWalk=memberId==='zoro' && url.endsWith('/zoro2-opt.glb');
-      if(memberId==='captain' && url.endsWith('/luffy2.glb')){
+      const animatedCaptain=memberId==='captain' && url.endsWith('/luffy-g5.glb');
+      if(animatedCaptain){
+        candidate.gear5=true;
+        candidate.mixer=new THREE.AnimationMixer(gltf.scene);
+        // Use the first idle frame. Hidden fists are many times taller than the body.
+        const idle=THREE.AnimationClip.findByName(gltf.animations,'pl_luffy_fift01_idle_a');
+        candidate.mixer.clipAction(idle).play();
+        candidate.mixer.update(0);
+        yaw-=Math.PI/2; // +Z in the asset, -X toward the stern.
+      }else if(memberId==='captain' && url.endsWith('/luffy2.glb')){
         finishCaptain(gltf.scene);
         candidate.gear5=true;
       }
       if(swordWalk)prepareZoro(gltf.scene.children[0],height);
+      const threeSwords=memberId==='zoro' && url.endsWith('/zoro86.glb');
+      if(threeSwords){
+        // In the bind pose the swords are stored beside the body, below
+        // the soles. Fit the upright guard pose around its foot pivot.
+        candidate.mixer=new THREE.AnimationMixer(gltf.scene);
+        candidate.mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations,'0011_Low')).play();
+        candidate.mixer.update(0);
+      }
       model.add(gltf.scene);
       model.rotation.y = yaw;
       model.updateMatrixWorld(true);
-      var box = new THREE.Box3().setFromObject(model, true);
+      var box = new THREE.Box3();
+      function measure(){
+        if(!animatedCaptain)return box.setFromObject(model,true);
+        box.makeEmpty();
+        for(const id of captainParts('idle_a',0))box.expandByObject(gltf.scene.getObjectByName('Object_'+id),true);
+      }
+      measure();
       var size = box.getSize(new THREE.Vector3());
       var scale = height / size.y;
       if (box.isEmpty() || !Number.isFinite(scale) || scale <= 0) throw new Error('Invalid model height');
       model.scale.setScalar(scale);
       model.updateMatrixWorld(true);
-      box.setFromObject(model, true);
+      measure();
       var center = box.getCenter(new THREE.Vector3());
       var top = box.max.y - box.min.y + offset;
       if (![center.x, center.z, box.min.y, top].every(Number.isFinite)) throw new Error('Invalid model bounds');
+      if(threeSwords || animatedCaptain)center.x=center.z=0;
       model.position.set(-center.x, offset - box.min.y, -center.z);
       var meshes = [];
       model.traverse(function (child) {
@@ -3456,7 +3922,11 @@
 
       var clips = gltf.animations || [];
       state.animations = clips.map(function (clip) { return clip.name; });
-      if (memberId==='sanji' && url.endsWith('/sanji2.glb')) {
+      if(animatedCaptain){
+        candidate.mixer.stopAllAction();
+        candidate.rig=captainClips(candidate,obj,clips,state,offset);
+        candidate.rig.update(0);
+      }else if (memberId==='sanji' && url.endsWith('/sanji2.glb')) {
         candidate.rig=sanjiClips(candidate,obj,meshes,clips,options.animationName,state,height);
         meshes=meshes.filter(m=>m.visible || m.name==='Object_25');
       } else if (memberId==='franky' && url.endsWith('/franky2.glb')) {
@@ -3471,6 +3941,8 @@
         candidate.rig=brookMotion(model,obj);
       } else if(memberId==='chopper' && url.endsWith('/chopper.glb')){
         candidate.rig=chopperClips(candidate,obj,meshes,clips,state,height);
+      } else if(threeSwords){
+        candidate.rig=zoroClips(candidate,obj,clips,state);
       } else if(swordWalk){
         candidate.rig=zoroWalk(model,gltf.scene.children[0],obj);
       } else if (clips.length) {
@@ -5320,7 +5792,7 @@
         obj.position.set(member.pos[0], DECK_Y, member.pos[1]);
       }
       if(root?.userData.patrol?.refitted){
-        // Fore planks just before the short steps. The scan looks along -X.
+        // Fore planks just before the short steps. The captain looks along -X.
         if(member.id!=='captain'){
           const start=deckStops.get(starts[member.id]);
           obj.position.set(start.x,0,start.z).multiplyScalar(ratio/3).applyAxisAngle(THREE.Object3D.DEFAULT_UP,yaw);
@@ -5450,7 +5922,7 @@
       franky: sanjiHeight * 1.50
     };
     CREW.forEach(function (member) {
-      var file = { captain: 'luffy2', zoro: 'zoro2-opt', sanji: 'sanji2', jinbe: 'deepseek2', franky: 'franky2', robin: 'robin2', nami: 'nami', brook: 'brook', chopper: 'chopper' }[member.id];
+      var file = { captain: 'luffy-g5', zoro: 'zoro86', sanji: 'sanji2', jinbe: 'deepseek2', franky: 'franky2', robin: 'robin2', nami: 'nami', brook: 'brook', chopper: 'chopper' }[member.id];
       // Station supplies the heading. The loader aligns the lowest vertex to its origin.
       loadCrewModel(member.id, 'models/crew/' + file + '.glb',
         { targetHeight: heights[member.id], rotationY: 0, yOffset: 0 }).finally(showProgress);
@@ -5682,8 +6154,9 @@
   // camera doesn't end up inside the cabin or behind the next flight.
   function crewOffset(id,out){
     const {x,z}=crewObjects[id].position;
+    if(id==='captain')return out.set(-3.98,.52,1.89);
     const {smoothstep,lerp}=THREE.MathUtils;
-    const distance=id==='chopper'?(assignment?2.65:1.88):id==='franky'?5:id==='zoro'?4:id==='sanji'?3.32:3.44;
+    const distance=id==='chopper'?(assignment?2.65:2.42):id==='franky'?5:id==='zoro'?4:id==='sanji'?(assignment?3.32:3.95):3.44;
     if(!reduced && assignment && (assignment.phase==='delegate' || assignment.phase==='reply')){
       const target=crewObjects[id==='zoro'?assignment.id:'zoro'].position;
       const angle=Math.atan2(target.x-x,target.z-z)+(id==='zoro'?-.78:.58);
@@ -5699,6 +6172,8 @@
     const bow=smoothstep(x,9.25,11.2);
     let angle=lerp(id==='zoro' ? .45 : -.16,1.57,aft);
     angle=lerp(angle,lerp(-1.83,z<0?-3.36:.23,bow),stairs);
+    // Look across the bow to keep the captain's aura behind the kicks off camera.
+    if(id==='sanji' && !assignment)angle+=Math.sign(-z)*bow*1.04;
     angle=lerp(angle,.21,galleryView);
     if(x< -15)angle=lerp(angle,-1.55,smoothstep(-x,15,18.5));
     // Keep the lens on the stair side of the balcony's closed outer wall.
@@ -5725,7 +6200,8 @@
         dir.y+=height*(id==='chopper'?.5:1);
         probe.far=dir.length()-.19;
         probe.set(eye,dir.normalize());
-        return !probe.intersectObjects(blockers,true).length;
+        // Three's raycaster also returns hidden alternative fists.
+        return !probe.intersectObjects(blockers,true).some(({object})=>object.userData.crewId!=='captain' || object.visible);
       });
       if(clear)return;
     }
@@ -5740,7 +6216,8 @@
     document.getElementById('info-role').textContent = member.role;
     document.getElementById('info-line').textContent = member.lines.at(member.lineIndex ?? -1);
     document.getElementById('info-status').textContent = realCrew && id==='sanji'
-      ? '甲板小憩 · 随时待命' : member.status;
+      ? '甲板小憩 · 随时待命' : id==='zoro' && activeModels.get(id)?.rig?.perform
+      ? '甲板警戒中 · 点击索隆表演剑技' : member.status;
     CREW.forEach(function (m) {
       labelEls[m.id].classList.toggle('active', m.id === id);
       labelEls[m.id].setAttribute('aria-pressed',String(m.id===id));
@@ -5758,21 +6235,26 @@
       if (dir.lengthSq() < 0.01) dir.set(1, 0, 1);
       dir.normalize();
       var targetPos = world.clone().add(new THREE.Vector3(0, (obj.userData.labelHeight || member.headY) * 0.54, 0));
-      // Look under the captain's swept hair in the crouched pose.
-      const crouched=activeModels.get(id)?.gear5;
+      // Only the old backup scan uses the crouched angle.
+      const crouched=activeModels.get(id)?.gear5 && !activeModels.get(id).rig;
       var camPos = targetPos.clone().addScaledVector(dir,crouched ? 3.95 : 5.15);
       if(crouched && activeShip?.userData.patrol?.refitted)
         camPos.copy(targetPos).add(new THREE.Vector3(-3.83,0,1.07));
       camPos.y+=crouched ? .42 : 1.7;
       if(!realCrew && id==='brook' && !activeShip)camPos.copy(targetPos).add(new THREE.Vector3(.6,.65,5.25));
       const rig=activeModels.get(id)?.rig;
-      if(!assignment){rig?.superPose?.();rig?.smoke?.();}
+      if(!assignment){
+        rig?.superPose?.();
+        rig?.perform?.();
+      }
       if(rig && activeShip?.userData.sunny){
         const offset=crewOffset(id,new THREE.Vector3());
+        if(id==='captain')targetPos.y=world.y+1.25;
         if(id==='franky')targetPos.y=world.y+1.5;
-        if(id==='chopper' && assignment)targetPos.y+=.17;
+        if(id==='chopper')targetPos.y+=.17;
+        if(id==='sanji' && !assignment)targetPos.y+=.14;
         const speaking=assignment && ['delegate','reply'].includes(assignment.phase);
-        if(speaking || (id==='sanji' || id==='chopper') && !assignment)clearCrewView(id,targetPos,offset);
+        if(speaking || id!=='captain' && rig.perform && !assignment)clearCrewView(id,targetPos,offset);
         camPos.copy(targetPos).add(offset);
         flyTo(camPos,targetPos);
         followCrew={id,world,offset};
@@ -6104,6 +6586,7 @@
       } else {
         obj.localToWorld(projV.set(0, obj.userData.labelHeight + (realCrew && closeView ? .24 : .55), 0));
       }
+      if(obj.userData.hop)projV.y+=obj.userData.hop;
       projV.project(camera);
       if (visiting || (solo && member.id!==selectedId) || far || projV.z < -1 || projV.z > 1 || projV.x < -1.05 || projV.x > 1.05 || projV.y < -1.05 || projV.y > 1.05) {
         el.style.display = 'none';
@@ -8012,7 +8495,7 @@
         followCrew.world.add(followDelta);
         const eye=flight ? flight.toCam : camera.position;
         eye.add(followDelta);
-        if(assignment ? !['delegate','reply'].includes(assignment.phase) : !['sanji','chopper'].includes(followCrew.id)){
+        if(assignment ? !['delegate','reply'].includes(assignment.phase) : !activeModels.get(followCrew.id).rig.perform){
           eye.sub(followCrew.offset).add(crewOffset(followCrew.id,followCrew.offset));
         }
         (flight ? flight.toTg : controls.target).add(followDelta);
