@@ -472,7 +472,7 @@
 </div>
 
 <header class="plate" id="title-plate">
-  <h1>万里<span class="sun">阳光</span>号<span class="version">v43</span></h1>
+  <h1>万里<span class="sun">阳光</span>号<span class="version">v44</span></h1>
   <p>拖动旋转视角，滚轮或双指缩放。点击船员听他说话，轻点海面泛起涟漪。</p>
 </header>
 
@@ -1529,7 +1529,7 @@
         '我不会剑术、不会航海、不会做饭，没有他们我根本活不下去！',
         '我决定要成为海贼王，为此而战，就算战死也无所谓。'
       ],
-      status: '全船指挥中 · 站在甲板最前方', pos: [4.55, 1.05], face: 0.55, headY: 2.5
+      status: '全船巡游 · 点击船长表演', pos: [4.55, 1.05], face: 0.55, headY: 2.5
     },
     {
       id: 'zoro', name: '索隆', short: '索隆', sub: 'Muse · 副手', role: '副手 · 三刀流剑士',
@@ -2117,11 +2117,11 @@
     }
     const arch=stop('arch',-7.35,0,'gallery',1.57);
     const stern=stop('transom',-19.05,0,'stern',-1.57);
-    // Approach the figurehead stair from either side of the captain.
+    // Approach the figurehead stair from either side of the foredeck.
     const prow=stop('prow',15.24,0);
     const crest=stop('crest',18.22,0,'crest',-Math.PI/2);
     connect(prow,crest,[],true);
-    const helm=stop('helm',12.35,0,'fore',1.57);
+    const helm=stop('helm',12.35,0,'fore',-Math.PI/2);
     const lawn=stop('trees',-1.35,0,'lawn',1.57);
     const mast=stop('mast',1.93,0,'lawn',-1.57);
     for(const s of [-1,1]){
@@ -2174,7 +2174,7 @@
   }
   const deckStops=deckMap();
   const brookHeading=-1.68; // Face the lawn from the starboard aisle.
-  const starts={robin:'arch-1',zoro:'quarter1',sanji:'fore-1',jinbe:'balcony1',franky:'grass-1',nami:'grass1',brook:'aisle1',chopper:'shade1'};
+  const starts={captain:'helm',robin:'arch-1',zoro:'quarter1',sanji:'fore-1',jinbe:'balcony1',franky:'grass-1',nami:'grass1',brook:'aisle1',chopper:'shade1'};
   const walkers=new Map();
   const range=(a,b)=>a+(b-a)*Math.random();
   const pickIdle=items=>items[Math.floor(Math.random()*items.length)];
@@ -2246,7 +2246,7 @@
     if(!tight && id==='robin')choices.push('stretch','point');
     if(id==='robin' && ['lawn','fore'].includes(node.zone))choices.push('sit');
     if(node.name.startsWith('rail') || node.zone==='balcony'){
-      if(id!=='franky' && id!=='chopper')choices.push('lean','lean');
+      if(id!=='franky' && id!=='chopper' && id!=='captain')choices.push('lean','lean');
     }
     w.action=pickIdle(choices.filter(x=>x!==w.action)) || 'look';
     w.rest=node.zone==='gallery'?range(4.8,8.2):range(2.6,6.3);
@@ -2294,7 +2294,7 @@
         motion.amount=1;
       }
       if(!deck?.refitted || !w || reduced)return motion;
-      const duty=assignment && (id==='zoro' || assignment.id===id) ? assignment : null;
+      const duty=assignment && (id==='zoro' || assignment.id===id || id==='captain' && assignment.phase==='captain') ? assignment : null;
       const hold=duty && (duty.phase!=='travel' || id==='zoro');
       const step=paused || hold?0:Math.min(dt,.18);
       let {x,z}=w.node;
@@ -2350,7 +2350,7 @@
         motion.amount=work?smoothstep(Math.min(duty.age,3.6-duty.age),0,.62):0;
         const other=id==='zoro'?(duty.phase==='captain'?'captain':duty.id):'zoro';
         const target=crewObjects[other].position;
-        face=work?duty.facing:id!=='zoro' && duty.phase!=='reply'?w.angle:
+        face=work?duty.facing:id!=='zoro' && id!=='captain' && duty.phase!=='reply'?w.angle:
           Math.atan2(target.x-obj.position.x,target.z-obj.position.z)-deck.yaw;
       }
       const turn=(hold?Math.min(dt,.18):step)*4.5;
@@ -3107,6 +3107,76 @@
 
   // Cyrone's numbered clips come in matching attack / recovery pairs.
   // Sample them on a single clock so a low frame rate can't skip the return.
+  // A click draws a whole sequence. Play the middle of a jump, capture
+  // or celebration once, between its own lead-in and recovery.
+  function crewSequences(action,settings,extra=[]){
+    return ['idle_a','idlehome_a','run','opening','victory','jump','dodge',
+      'boost','flagget','shake','combo_a','combo_b','combo_c','skill_a','skill_b',...extra].map(name=>{
+      const tail={jump:['jump_lp','jump_end'],flagget:['flagget_lp','flagget_end'],
+        victory:['victory_lp'],combo_b_change:['combo_b_change_end']}[name] || [];
+      const [rate=1,turn=0,still]=settings[name] || [];
+      return sequence([name,...tail],action,rate,turn,still);
+    });
+  }
+  function sequence(names,action,rate,turn,still){
+    const parts=names.map(name=>action(name));
+    const duration=parts.reduce((sum,a)=>sum+a.getClip().duration,0);
+    return {name:names[0],parts,duration,rate,turn,still:still ?? parts[0].getClip().duration*.45};
+  }
+
+  // One shuffled bag per performer. Patrol retains the occupied edge
+  // throughout the camera approach and the performance.
+  function performances(obj,shows,auto=0,preview=false){
+    const id=obj.userData.member.id,advance=patrol(obj),eye=new THREE.Vector3();
+    const {clamp,smoothstep}=THREE.MathUtils;
+    let bag=[],last,stillFace,show=null,pending=false,time=0,next=auto?range(auto,auto+20):0;
+    function perform(){if(!assignment && !preview)pending=true;}
+    function sample(step){
+      const w=walkers.get(id),focused=selectedId===id && closeView && !assignment;
+      if(!focused)pending=false;
+      if(assignment || (reduced && !focused))show=null;
+      if(auto && w && !assignment && !pending && !show)next-=step;
+      const ready=!flight || reduced || performance.now()-flight.t0>=flight.dur*.85;
+      const rest=auto && !preview && !reduced && !assignment && !pending && w &&
+        next<=0 && !w.route.length && w.elapsed>.4 && w.rest>0;
+      if((!show || reduced) && (pending && ready || rest)){
+        if(!bag.length)bag=shows.slice();
+        last=show=pickIdle(bag.filter(s=>s!==last));
+        bag.splice(bag.indexOf(show),1);
+        stillFace=undefined;
+        time=reduced?show.still:0;
+        pending=false;
+        if(auto)next=range(auto,auto+20);
+      }
+      const paused=pending || !!show || preview;
+      const move=advance(step,paused);
+      if(focused && paused){
+        ship.worldToLocal(eye.copy(flight?.toCam || camera.position));
+        const face=Math.atan2(eye.x-obj.position.x,eye.z-obj.position.z)+(show?.turn || 0);
+        // Freeze the heading too when the camera rides the reduced swell.
+        if(reduced)obj.rotation.y=(stillFace??=face);
+        else obj.rotation.y=w?obj.rotation.y+clamp(wrapTurn(face-obj.rotation.y),-step*5,step*5):face;
+        if(w)w.angle=obj.rotation.y-activeShip.userData.patrol.yaw;
+      }
+      let pose,blend=0;
+      if(show){
+        time+=step*show.rate;
+        if(time>=show.duration)show=null;
+        else{
+          let local=time;
+          for(const part of show.parts){
+            if(local<part.getClip().duration){pose=part;break;}
+            local-=part.getClip().duration;
+          }
+          pose.time=local;
+          blend=reduced?1:smoothstep(time,0,.13)*smoothstep(show.duration-time,0,.22);
+        }
+      }
+      return {move,paused,pose,blend,show};
+    }
+    return {perform,sample};
+  }
+
   function zoroClips(entry,obj,clips,state){
     const {clamp,smoothstep}=THREE.MathUtils;
     const mixer=entry.mixer,model=entry.root.parent;
@@ -3114,7 +3184,7 @@
     function clipByCode(code){return clips.find(c=>c.name===code+'_Low');}
     const idle=action('0011'),run=action('0111'),signal=action('0041');
     const head=entry.root.getObjectByName('Bip001_Head_027');
-    const advance=patrol(obj),align=groundContact(obj,model,.25);
+    const align=groundContact(obj,model,.25);
     const nod=head.quaternion.clone();
     // The two low sweeps in 3123 put the blade tips below the soles.
     // Pivot only the affected swords at the grip, leaving both boots planted.
@@ -3142,62 +3212,35 @@
         grip.rotateOnAxis(axis,Math.acos(clamp(y,-1,1))-Math.acos(clamp(y+rise,-1,1)));
       }
     }
-    const eye=new THREE.Vector3();
-    const shows=[
-      // rate, camera-relative turn, still frame for reduced motion, clips
-      [.88,.42,.52,'3011','3012'],
-      [.82,.38,.29,'3211','3212'],
-      [.94,-.48,1.25,'3121','3122','3123'],
-      [.73,.8,.62,'3031','3032'],
-      [1.24,-.24,3.75,'0041','0042']
-    ].map(([rate,turn,still,...codes])=>({
-      rate,turn,still,parts:codes.map(action),
-      duration:codes.reduce((sum,code)=>sum+clipByCode(code).duration,0)
-    }));
-    let bag=[],last,show=null,pending=false,next=range(24,44),time=0,speed=0;
-    function perform(){if(!assignment)pending=true;}
-    function begin(){
-      if(!bag.length)bag=shows.slice();
-      last=show=pickIdle(bag.filter(s=>s!==last));
-      bag.splice(bag.indexOf(show),1);
-      time=reduced?show.still:0;
-      next=range(24,44);
-      pending=false;
+    // Cinematic entrances and aerial attacks have travel baked into Bip001.
+    // Keep the footwork, cap long leaps and leave the source clips untouched.
+    function stage(code){
+      const clip=clipByCode(code).clone();
+      const root=clip.tracks.find(t=>t.name==='Bip001_04.position').values;
+      for(let i=0;i<root.length;i+=3){
+        for(const j of [i,i+2])if(Math.abs(root[j])>.25)
+          root[j]=Math.sign(root[j])*(.25+.14*Math.tanh((Math.abs(root[j])-.25)/.14));
+        if(root[i+1]>1.1)root[i+1]=1.1+.4*Math.tanh((root[i+1]-1.1)/.4);
+      }
+      return mixer.clipAction(clip).setEffectiveTimeScale(0).setEffectiveWeight(0).play();
     }
+    const shows=[
+      ['0011 0012',1.2],['0021'],['0031',1.12],['0041 0042',1.24,-.24,3.75],
+      ['0061'],['0062',.57],['0063',.57],['0110 0111 0112'],['0113',.84],
+      ['0321 0322',.72],['0331 0332',.72],
+      ['1011 1012',.78],['1021 1022',.8],['1031 1032',.86],['1041 1042',.8],['1051 1052',.8],
+      ['3001 3003'],['3007',1.3],['3011 3012',.88,.42,.52],['3021 3022',.8],
+      ['3031 3032',.73,.8,.62],['3041 3042',.84],['3051 3052',.9],
+      ['3121 3122 3123',.94,-.48,1.25],['3131 3132 3133'],['3134 3135',.75],
+      ['3141 3142',.81],['3151 3154 3152 3153'],['3211 3212',.82,.38,.29],
+      ['3231 3232',.86],['3301 3302',.78],['3411 3412',.88],['6011']
+    ].map(([codes,rate=1,turn=.25,still])=>sequence(codes.split(' '),stage,rate,turn,still));
+    const {perform,sample}=performances(obj,shows,24);
+    let speed=0;
     function update(dt,t){
       const step=reduced?0:Math.min(dt,.1);
-      const w=walkers.get('zoro'),focused=selectedId==='zoro' && closeView && !assignment;
-      if(!focused)pending=false;
-      if(assignment || (reduced && !focused))show=null;
-      if(w && !assignment && !pending && !show)next-=step;
-      if(pending && (!show || reduced) && (!flight || reduced || performance.now()-flight.t0>=flight.dur*.85)){
-        begin();
-      }else if(!reduced && !assignment && !pending && !show && w && next<=0 &&
-               !w.route.length && w.elapsed>.4 && w.rest>0){
-        begin();
-      }
-      const paused=pending || !!show;
-      const move=advance(step,paused);
-      if(focused && paused){
-        ship.worldToLocal(eye.copy(flight?.toCam || camera.position));
-        const face=Math.atan2(eye.x-obj.position.x,eye.z-obj.position.z)+(show?.turn || 0);
-        obj.rotation.y=w?obj.rotation.y+clamp(wrapTurn(face-obj.rotation.y),-step*5,step*5):face;
-        if(w)w.angle=obj.rotation.y-activeShip.userData.patrol.yaw;
-      }
-      let pose,blend=0;
-      if(show){
-        time+=step*show.rate;
-        if(time>=show.duration)show=null;
-        else{
-          let local=time;
-          for(const part of show.parts){
-            if(local<part.getClip().duration){pose=part;break;}
-            local-=part.getClip().duration;
-          }
-          pose.time=local;
-          blend=reduced?1:smoothstep(time,0,.14)*smoothstep(show.duration-time,0,.3);
-        }
-      }else if(assignment?.phase==='delegate'){
+      let {paused,move,pose,blend}=sample(step);
+      if(assignment?.phase==='delegate'){
         // Point the raised sword at the order, then settle back to guard.
         const age=assignment.age;
         pose=signal;
@@ -3220,6 +3263,8 @@
       model.rotation.x=move.action==='lean'?.23*rest:0;
       if(move.action==='nap')head.rotateZ(-rest*(.31+.048*Math.sin(t*2)));
       align(true,true);
+      // Leave room above the guard for aerial cuts and raised blades.
+      obj.userData.hop=paused?.68*blend:0;
       if(state.animationName==='3123_Low')clearBlades();
     }
     return {update,perform};
@@ -3245,37 +3290,21 @@
         clip.tracks=clip.tracks.filter(t=>t.name!=='world_joint_05.position');
         const hips=clip.tracks.find(t=>t.name==='Body_Pelvis_00.position').values;
         for(let i=0;i<hips.length;i+=3){
-          if(hips[i+1]>.25)hips[i+1]=.25+(hips[i+1]-.25)*.65;
+          if(hips[i+1]>.25)hips[i+1]=.25+.42*Math.tanh((hips[i+1]-.25)*.65/.42);
           hips[i+2]=.09*Math.tanh(hips[i+2]/.09);
         }
       }
       const a=mixer.clipAction(clip).setEffectiveWeight(0).play();
-      a.paused=name!=='idle_a';
+      a.paused=inPlace || name!=='idle_a';
       return a;
     }
     const idle=action('idle_a'),run=action('run'),victory=action('victory');
-    const shows=[
-      {name:'opening',clip:action('opening'),rate:1},
-      {name:'victory',clip:victory,rate:1},
-      {name:'skill_a',clip:action('skill_a',true),rate:.85},
-      {name:'combo_a',clip:action('combo_a',true),rate:.65},
-      {name:'combo_c',clip:action('combo_c',true),rate:.56},
-      {name:'jump',clip:action('jump',true),landing:action('jump_end',true),rate:.68}
-    ];
-    let remaining=[],last=null,show=null,pending=false,elapsed=0,next=range(20,40);
-    function perform(){pending=true;}
-    function begin(source){
-      if(!remaining.length)remaining=shows.slice();
-      show=pickIdle(remaining.filter(s=>s!==last));
-      remaining.splice(remaining.indexOf(show),1);
-      last=show;
-      elapsed=0;
-      pending=false;
-      next=range(20,40);
-      console.info('[chopper]',source,show.name);
-    }
+    const shows=crewSequences(name=>action(name,true),{
+      skill_a:[.85],combo_a:[.65],combo_b:[.65],combo_c:[.56],jump:[.68],dodge:[.78]
+    });
+    const {perform,sample}=performances(obj,shows,20);
     // On the shortest crew member a single riser can reach waist height.
-    const advance=patrol(obj),align=groundContact(obj,model,height*.1,height*.39);
+    const align=groundContact(obj,model,height*.1,height*.39);
     const plume=entry.root.getObjectByName('hat_fur_01_019');
     const plumePose=plume.quaternion.clone();
     const arms=[];
@@ -3283,34 +3312,13 @@
       if(bone.isBone && /^[LR](Arm|Hand)_/.test(bone.name))
         arms.push([bone,bone.position.clone(),bone.quaternion.clone()]);
     });
-    const eye=new THREE.Vector3(),hips=entry.root.getObjectByName('Body_Pelvis_00');
+    const hips=entry.root.getObjectByName('Body_Pelvis_00');
     const head=entry.root.getObjectByName('Head_Face_014'),headPose=head.quaternion.clone();
     const {smoothstep,clamp}=THREE.MathUtils;
     let speed=0;
     function update(dt){
-      const focused=selectedId==='chopper' && closeView && !assignment;
       const step=reduced?0:Math.min(dt,.18);
-      const w=walkers.get('chopper');
-      if(!focused)pending=false;
-      if(w && !assignment && !pending)next-=step;
-      if(assignment?.id==='chopper' || (reduced && !focused))show=null;
-      // Coalesce rapid taps. Let the camera arrive before the first pose.
-      if(pending && (!show || reduced) && (!flight || reduced || performance.now()-flight.t0>=flight.dur*.85)){
-        begin('click');
-      }else if(!reduced && !assignment && !pending && !show && w && next<=0 &&
-               !w.route.length && w.elapsed>.4 && w.rest>0){
-        begin('rest');
-      }
-      const paused=pending || !!show;
-      const move=advance(step,paused);
-      if(focused && paused){
-        eye.copy(flight?.toCam || camera.position);
-        ship.worldToLocal(eye);
-        const face=Math.atan2(eye.x-obj.position.x,eye.z-obj.position.z);
-        obj.rotation.y=w?obj.rotation.y+clamp(wrapTurn(face-obj.rotation.y),-step*5,step*5):face;
-        // Resume the reserved route from this heading, without snapping back.
-        if(w)w.angle=obj.rotation.y-activeShip.userData.patrol.yaw;
-      }
+      const {show,move,pose,blend}=sample(step);
       // Four footfalls per run cycle. Use distance to stay in sync on turns.
       speed+=clamp(Math.min(1,move.weight*1.75)-speed,-step*7,step*7);
       run.time=(move.distance/(height*2.6)%1)*run.getClip().duration;
@@ -3320,17 +3328,6 @@
       // Let the doctor turn before the native victory hop. Hold a grounded
       // pose instead of jumping when reduced motion is requested.
       victory.time=reduced?1.5:THREE.MathUtils.clamp(age-.45,0,victory.getClip().duration-.001);
-      let pose=null,blend=0;
-      if(show){
-        elapsed+=step;
-        const split=show.clip.getClip().duration;
-        const duration=(split+(show.landing?.getClip().duration || 0))/show.rate;
-        const time=reduced?split*.45:elapsed*show.rate;
-        pose=show.landing && time>=split?show.landing:show.clip;
-        pose.time=clamp(time-(pose===show.landing?split:0),0,pose.getClip().duration-.001);
-        blend=reduced?1:smoothstep(elapsed,0,.14)*smoothstep(duration-elapsed,0,.24);
-        if(elapsed>=duration)show=null;
-      }
       const base=(1-blend)*(1-finish);
       idle.setEffectiveWeight((1-speed)*base);
       run.setEffectiveWeight(speed*base);
@@ -3406,65 +3403,18 @@
       }
       return mixer.clipAction(clip).setEffectiveWeight(0).setEffectiveTimeScale(0).play();
     }
-    const shows=[
-      {name:'skill_a',rate:1,turn:.65},
-      {name:'skill_b',rate:.78,turn:1.23},
-      {name:'combo_a',rate:.55,turn:-1.05},
-      {name:'combo_b',rate:.68,turn:-.84},
-      {name:'combo_c',rate:.55,turn:1.08},
-      {name:'victory',rate:1,turn:-.12},
-      {name:'jump',rate:.72,turn:-.68,landing:inPlace('jump_end')}
-    ];
-    for(const s of shows)s.pose=inPlace(s.name);
-    let remaining=[],last=null,show=null,pending=false,elapsed=0,next=range(20,40);
-    function perform(){if(!requested)pending=true;}
-    function begin(source){
-      if(!remaining.length)remaining=shows.slice();
-      show=pickIdle(remaining.filter(s=>s!==last));
-      remaining.splice(remaining.indexOf(show),1);
-      last=show;
-      pending=false;
-      elapsed=0;
-      next=range(20,40);
-      console.info('[sanji]',source,show.name);
-    }
+    const shows=crewSequences(inPlace,{
+      skill_a:[1,.65],skill_b:[.78,1.23],combo_a:[.55,-1.05],combo_b:[.68,-.84],
+      combo_c:[.55,1.08],victory:[1,-.12],jump:[.72,-.68],dodge:[.78,.74]
+    });
+    const {perform,sample}=performances(obj,shows,20,!!requested);
     // The spinning combo can put the hands and head below the soles.
-    const advance=patrol(obj),align=groundContact(obj,entry.root.parent,.72,Infinity);
-    const eye=new THREE.Vector3();
+    const align=groundContact(obj,entry.root.parent,.72,Infinity);
     let speed=0;
     function update(dt) {
       const step=reduced?0:Math.min(dt,.1);
       const focused=selectedId==='sanji' && closeView && !assignment;
-      const w=walkers.get('sanji');
-      if(!focused)pending=false;
-      if(assignment?.id==='sanji' || (reduced && !focused))show=null;
-      if(w && !assignment && !pending)next-=step;
-      // Queue one more tap at most. Wait for the camera before the first kick.
-      if(pending && (!show || reduced) && (!flight || reduced || performance.now()-flight.t0>=flight.dur*.85)){
-        begin('click');
-      }else if(!requested && !reduced && !assignment && !pending && !show && w && next<=0 &&
-               !w.route.length && w.elapsed>.4 && w.rest>0){
-        begin('rest');
-      }
-      const paused=pending || !!show;
-      const move=advance(step,paused || !!requested);
-      if(focused && (paused || requested)){
-        ship.worldToLocal(eye.copy(flight?.toCam || camera.position));
-        const face=Math.atan2(eye.x-obj.position.x,eye.z-obj.position.z)+(show?.turn ?? -.12);
-        obj.rotation.y=w?obj.rotation.y+clamp(wrapTurn(face-obj.rotation.y),-step*5,step*5):face;
-        if(w)w.angle=obj.rotation.y-activeShip.userData.patrol.yaw;
-      }
-      let pose=null,blend=0;
-      if(show){
-        elapsed+=step;
-        const split=show.pose.getClip().duration;
-        const duration=(split+(show.landing?.getClip().duration || 0))/show.rate;
-        const time=reduced?split*.45:elapsed*show.rate;
-        pose=show.landing && time>=split?show.landing:show.pose;
-        pose.time=clamp(time-(pose===show.landing?split:0),0,pose.getClip().duration-.001);
-        blend=reduced?1:smoothstep(elapsed,0,.15)*smoothstep(duration-elapsed,0,.24);
-        if(elapsed>=duration)show=null;
-      }
+      const {move,pose,blend,show}=sample(step);
       const base=1-blend;
       const takingBreak=move.action==='smoke';
       smokeTime=takingBreak?(smokeTime+step)%5:0;
@@ -3475,7 +3425,7 @@
       const draw=takingBreak?smoke*(1-smoothstep(Math.min(smokeTime,5-smokeTime),1.25,2.1)):0;
       puff.time=2.30+.095*Math.sin(smokeTime*2*Math.PI/5);
       puff.setEffectiveWeight(draw);
-      const showHand=blend>.5?show.name==='victory':smoke>.4;
+      const showHand=blend>.5?['victory','idlehome_a'].includes(show.name):smoke>.4;
       openHand.visible=!showHand;
       smokeHand.visible=showHand;
       smoking.setEffectiveWeight(smoke-draw);
@@ -3648,12 +3598,17 @@
       case 'flagget': case 'flagget_lp': case 'flagget_end':
         left=[19];right=[29];
         break;
+      case 'shake':
+        // A startled double take, then recover with the dizzy expression.
+        face=f>=10 && f<42?13:10;
+        left=[17,23];right=[25,34];
+        break;
       case 'slammed': case 'down': case 'blownback_lp': case 'blownback_end':
         face=13;
         left=[17,23];right=[25,34];
         break;
       case 'damage': case 'down_end': case 'lose': case 'lose_lp':
-      case 'stun': case 'electric_shock': case 'shake':
+      case 'stun': case 'electric_shock':
         face=10;
         left=[17,23];right=[25,34];
         break;
@@ -3676,6 +3631,26 @@
     function action(name){
       const clip=THREE.AnimationClip.findByName(clips,'pl_luffy_fift01_'+name).clone();
       clip.tracks=clip.tracks.filter(t=>t.name!=='world_joint_07.position');
+      if(name==='skill_b_s'){
+        // The fist joints are siblings of the pelvis, in world-joint space.
+        // Rebase them at the moving shoulder before shortening the punch.
+        const anchor=clip.tracks.find(t=>t.name==='r_arm_baju_01_0112.position').createInterpolant();
+        for(const track of clip.tracks){
+          const v=track.values;
+          if(track.name==='l_arm_sp_all_030.position'){
+            for(let i=0;i<v.length;i++)v[i]*=.073;
+          }else if(track.name.startsWith('r_arm_baju_')){
+            if(track.name.endsWith('.position')){
+              for(let i=0;i<track.times.length;i++){
+                const origin=anchor.evaluate(track.times[i]);
+                for(let j=0;j<3;j++)v[i*3+j]=origin[j]+.084*(v[i*3+j]-origin[j]);
+              }
+            }else if(track.name.endsWith('.scale')){
+              for(let i=0;i<v.length;i++)v[i]*=.084;
+            }
+          }
+        }
+      }
       if(name==='boost'){
         // Let the wrist yield on impact instead of lifting both sandals.
         const wrist=clip.tracks.find(t=>t.name==='RHand_Palm_064.position');
@@ -3707,75 +3682,78 @@
       }
       return mixer.clipAction(clip).setEffectiveTimeScale(0).setEffectiveWeight(0).play();
     }
-    const idle=action('idle_a');
-    const shows=[
-      // Playback speed, reduced-motion frame (seconds), source segments.
-      [.92,1.15,'opening'],[.86,.92,'victory'],[.74,.82,'boost'],
-      [.53,.43,'combo_a'],[.62,.3,'combo_b'],[.64,.65,'combo_c'],
-      [.78,.88,'skill_a'],[.78,.41,'jump','jump_lp','jump_end']
-    ].map(([rate,still,...names])=>{
-      const poses=names.map(action);
-      return {rate,still,poses,duration:poses.reduce((s,a)=>s+a.getClip().duration,0)};
-    });
-
-    let bag=[],last,show=null,pending=false,time=0;
-    function perform(){if(!assignment)pending=true;}
+    const idle=action('idle_a'),run=action('run');
+    const shows=crewSequences(action,{
+      opening:[.92,0,1.15],victory:[.86,0,.92],boost:[.74,0,.82],
+      combo_a:[.53,.54,.43],combo_b:[.62,.25,.3],combo_c:[.64,.5,.65],
+      skill_a:[.78,0,.88],jump:[.78,0,.41],run:[.4,.92,.2],dodge:[.8,.6],
+      skill_b:[.83,.42,.72],skill_b_s:[.79,.5,1.12],combo_b_change:[1.1,.4,1.47]
+    },['skill_b_s','combo_b_change']);
+    const {perform,sample}=performances(obj,shows);
+    const {clamp,smoothstep}=THREE.MathUtils;
+    const baseScale=model.scale.x;
+    const points=new Float32Array(parts.reduce((n,m)=>n+m.geometry.attributes.position.count*3,0));
+    const v=new THREE.Vector3();
+    let speed=0;
     function update(dt){
       const step=reduced?0:Math.min(dt,.1);
-      const focused=closeView && selectedId==='captain' && !assignment;
-      if(!focused)pending=false;
-      if(assignment || (reduced && !focused))show=null;
-      if(pending && (!show || reduced) && (!flight || reduced || performance.now()-flight.t0>=flight.dur*.85)){
-        if(!bag.length)bag=shows.slice();
-        last=show=pickIdle(bag.filter(s=>s!==last));
-        bag.splice(bag.indexOf(show),1);
-        time=reduced?show.still:0;
-        pending=false;
-      }
-      if(show){
-        time+=step*show.rate;
-        if(time>=show.duration)show=null;
-      }
-      let pose,blend=0;
-      if(show){
-        let local=time;
-        for(const segment of show.poses){
-          if(local<segment.getClip().duration){pose=segment;break;}
-          local-=segment.getClip().duration;
-        }
-        pose.time=local;
-        blend=reduced?1:THREE.MathUtils.smoothstep(time,0,.13)*THREE.MathUtils.smoothstep(show.duration-time,0,.22);
-        pose.setEffectiveWeight(blend);
-      }
+      const {move,pose,blend,show}=sample(step);
+      speed+=clamp(Math.min(1,move.weight*1.78)-speed,-step*7,step*7);
+      const stride=speed*(1-blend);
       idle.time=(idle.time+step)%idle.getClip().duration;
-      idle.setEffectiveWeight(1-blend);
+      idle.setEffectiveWeight((1-speed)*(1-blend));
+      run.time=(move.distance/1.32%1)*run.getClip().duration;
+      run.setEffectiveWeight(stride);
+      pose?.setEffectiveWeight(blend);
       mixer.update(0);
       pose?.setEffectiveWeight(0);
-      state.animationName=(pose || idle).getClip().name;
-      const name=state.animationName.slice('pl_luffy_fift01_'.length);
-      const visible=captainParts(blend>.5?name:'idle_a',pose?.time || 0);
+      const base=speed>.5?run:idle;
+      state.animationName=(pose || base).getClip().name;
+      const name=(blend>.5?pose:base).getClip().name.slice('pl_luffy_fift01_'.length);
+      const visible=captainParts(name,pose?.time || 0);
       for(const mesh of parts)if(mesh)mesh.visible=false;
-      for(const i of visible){
-        parts[i].visible=true;
-        parts[i].boundingSphere=null; // Recompute on the next pick.
-      }
 
-      // Fit each pose to the flat foredeck without moving the station or
-      // scaling the figure. Keep a little airtime for intentional leaps.
-      model.position.y=0;
+      // Fit the visible skin only. In particular, the giant punch translates
+      // the whole skeleton by 20 units, including the independent fist.
+      model.position.set(0,0,0);
+      model.scale.setScalar(baseScale);
       model.updateMatrixWorld(true);
       const unit=parts[6].matrixWorld.getMaxScaleOnAxis();
-      let low=Infinity,high=-Infinity;
+      let low=Infinity,high=-Infinity,x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity,n=0;
       for(const i of visible){
         const m=parts[i];
-        m.computeBoundingBox();
-        low=Math.min(low,m.boundingBox.min.y*unit);
-        high=Math.max(high,m.boundingBox.max.y*unit);
+        m.visible=true;
+        m.boundingSphere=null;
+        for(let j=0;j<m.geometry.attributes.position.count;j++){
+          m.getVertexPosition(j,v).multiplyScalar(unit);
+          low=Math.min(low,v.y);high=Math.max(high,v.y);
+          x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);
+          z0=Math.min(z0,v.z);z1=Math.max(z1,v.z);
+          v.toArray(points,n);n+=3;
+        }
       }
-      const lift=show && name!=='boost' && !parts[8].visible ?
-        Math.min(.46,Math.max(0,low-.025))*blend:0;
-      model.position.y=offset-low+lift;
-      obj.userData.hop=Math.max(0,high+model.position.y-(obj.userData.labelHeight ?? 0));
+      const fit=Math.min(1,2.5/(high-low),3.05/Math.hypot(x1-x0,z1-z0));
+      const center=(a,b)=>clamp(0,-1.56-a*fit,1.56-b*fit);
+      const x=center(x0,x1),z=center(z0,z1);
+      model.scale.setScalar(baseScale*fit);
+      const air=show && name!=='boost' && !parts[8].visible ?
+        Math.min(.46,Math.max(0,low-.025),2.55-(high-low)*fit)*blend:0;
+      let y=offset-low*fit+air;
+      // Sample walkable faces only. A wheel or fist can span several
+      // risers at once. Include the whole skin on stair approaches.
+      const deck=activeShip?.userData.patrol;
+      if(deck?.refitted){
+        const c=Math.cos(obj.rotation.y),s=Math.sin(obj.rotation.y);
+        for(let j=0;j<n;j+=3){
+          const dy=points[j+1]*fit;
+          if(!move.stairs && dy+y>=.72)continue;
+          const dx=points[j]*fit+x,dz=points[j+2]*fit+z;
+          const h=deck.height(obj.position.x+c*dx+s*dz,obj.position.z+c*dz-s*dx)-obj.position.y;
+          if(move.stairs || h<.72)y=Math.max(y,h-dy);
+        }
+      }
+      model.position.set(x,y,z);
+      obj.userData.hop=Math.max(0,high*fit+y-(obj.userData.labelHeight ?? 0));
     }
     return {update,perform};
   }
@@ -3871,7 +3849,6 @@
         const idle=THREE.AnimationClip.findByName(gltf.animations,'pl_luffy_fift01_idle_a');
         candidate.mixer.clipAction(idle).play();
         candidate.mixer.update(0);
-        yaw-=Math.PI/2; // +Z in the asset, -X toward the stern.
       }else if(memberId==='captain' && url.endsWith('/luffy2.glb')){
         finishCaptain(gltf.scene);
         candidate.gear5=true;
@@ -5199,84 +5176,6 @@
     refitDeck(model.getObjectByName('Object_2').parent);
   }
 
-  // A single batch of forked, tapered ribbons. The edges flare vermilion
-  // around a dark core. Only the field animates, never the scanned figure.
-  function buildHaki(){
-    const xyz=[],uv=[],phase=[],indices=[];
-    const v=(x,y,z)=>new THREE.Vector3(x,y,z);
-    function ribbon(start,angle,length,rise,width,seed,branch=false){
-      const forward=v(Math.cos(angle),0,Math.sin(angle));
-      const side=v(-forward.z,0,forward.x);
-      const count=branch?5:10;
-      for(let i=0;i<=count;i++){
-        const u=i/count, bend=i%2?1:-1;
-        const p=start.clone().addScaledVector(forward,length*u)
-          .addScaledVector(side,i && i<count ? bend*range(.025,.10)*length : 0);
-        p.y+=u*rise+(i && i<count?range(.015,.16)*length*(bend===1?.26:1):0);
-        const k=xyz.length/3;
-        for(const sign of [-1,1]){
-          const edge=p.clone().addScaledVector(side,sign*width*(1-u));
-          edge.y+=sign*width*(1-u)*.84;
-          xyz.push(...edge.toArray());
-          uv.push(sign,u);
-          phase.push(seed);
-        }
-        if(i)indices.push(k-2,k-1,k,k,k-1,k+1);
-        if(!branch && (i===3 || i===6)){
-          // Append branches separately after the main strip is indexed.
-          forks.push([p,angle+bend*.63,length*.38,range(.05,.48),width*.46,seed,true]);
-        }
-      }
-    }
-    const forks=[];
-    for(let i=0;i<12;i++){
-      const a=(i+.15)*Math.PI/6;
-      const lateral=Math.abs(Math.sin(a));
-      ribbon(v(-.25,.085,0),a,1.28+1.22*lateral,
-        i%3===0?.95*lateral:.09,.093,i*2.4);
-    }
-    for(const s of [-1,1])ribbon(v(0,.08,s*.43),s*1.52,1.24,1.78,.098,s*1.27);
-    forks.forEach(args=>ribbon(...args));
-    const geometry=new THREE.BufferGeometry();
-    for(const [key,data,n] of [['position',xyz,3],['uv',uv,2],['phase',phase,1]])
-      geometry.setAttribute(key,new THREE.Float32BufferAttribute(data,n));
-    geometry.setIndex(indices);
-    const material=new THREE.ShaderMaterial({
-      transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,
-      uniforms:{time:{value:0}},
-      vertexShader:`
-        attribute float phase;
-        uniform float time;
-        varying vec2 st;
-        varying float power;
-        void main(){
-          st=uv;
-          power=.5+.5*sin(time*4.5+phase-uv.y*2.);
-          vec3 p=position;
-          p.xz*=.85+.18*power;
-          p.y+=uv.y*(.075*sin(time*11.+phase+position.z*9.)+.13*power);
-          gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-        }`,
-      fragmentShader:`
-        varying vec2 st;
-        varying float power;
-        void main(){
-          float r=abs(st.x);
-          vec3 color=mix(vec3(.014,.001,.009),vec3(1.,.008,.04),
-            smoothstep(.24,.39,r));
-          float glow=1.-smoothstep(.43,1.,r);
-          gl_FragColor=vec4(color,glow*(.32+.68*smoothstep(.08,.76,power)));
-          #include <colorspace_fragment>
-        }`
-    });
-    const field=new THREE.Mesh(geometry,material);
-    field.name='Conqueror Haki';
-    field.visible=false;
-    ship.add(field);
-    return field;
-  }
-  let haki;
-
   // Local +Z is forward, -X is the child's right. The origin is the sole plane.
   function buildSpirit(){
     const root=new THREE.Group(),parts=new Map(),limbs=[];
@@ -5488,12 +5387,10 @@
   }
   function walkable(x,z){
     const side=Math.abs(z);
-    const captainDistance=Math.hypot(x-14.4,z);
-    if(captainDistance<.49+bodyRadius || x>18.36)return false;
+    if(x>18.36)return false;
     if(x>=-2.05 && x<=2.64 && side<7.2)return true;
     if(x>=-1.1 && x<=5.96 && side>=5.14 && side<=9.78)return true;
-    if(x>=9.55 && x<=15.15 && side<Math.min(8.54,20.7-x) &&
-        captainDistance>.73+bodyRadius)return true;
+    if(x>=9.55 && x<=15.15 && side<Math.min(8.54,20.7-x))return true;
     if(x>=7.21 && x<=8.49 && side>4 && side<9.42)return true;
     if(x< -9 && x> -15 && side>6.92 && side<9.55)return true;
     for(const c of corridors){
@@ -5792,12 +5689,9 @@
         obj.position.set(member.pos[0], DECK_Y, member.pos[1]);
       }
       if(root?.userData.patrol?.refitted){
-        // Fore planks just before the short steps. The captain looks along -X.
-        if(member.id!=='captain'){
-          const start=deckStops.get(starts[member.id]);
-          obj.position.set(start.x,0,start.z).multiplyScalar(ratio/3).applyAxisAngle(THREE.Object3D.DEFAULT_UP,yaw);
-          p={face:member.id==='brook'?brookHeading:start.face};
-        }
+        const start=deckStops.get(starts[member.id]);
+        obj.position.set(start.x,0,start.z).multiplyScalar(ratio/3).applyAxisAngle(THREE.Object3D.DEFAULT_UP,yaw);
+        p={face:member.id==='brook'?brookHeading:start.face};
         obj.position.y=root.userData.patrol.height(obj.position.x,obj.position.z);
       }
       if (root && !sunny) {
@@ -5811,12 +5705,6 @@
       obj.userData.station = { x: obj.position.x, y: obj.position.y, z: obj.position.z, face: obj.rotation.y };
       obj.userData.ring.position.copy(obj.position).y += 0.03;
     });
-    if(root?.userData.patrol?.refitted){
-      haki??=buildHaki();
-      haki.position.copy(crewObjects.captain.position);
-      haki.rotation.y=yaw;
-      haki.scale.setScalar(ratio/3);
-    }else if(haki)haki.visible=false;
     if (old) releaseModel({ root: old });
   }
 
@@ -6154,9 +6042,8 @@
   // camera doesn't end up inside the cabin or behind the next flight.
   function crewOffset(id,out){
     const {x,z}=crewObjects[id].position;
-    if(id==='captain')return out.set(-3.98,.52,1.89);
     const {smoothstep,lerp}=THREE.MathUtils;
-    const distance=id==='chopper'?(assignment?2.65:2.42):id==='franky'?5:id==='zoro'?4:id==='sanji'?(assignment?3.32:3.95):3.44;
+    const distance=id==='captain'?5.15:id==='chopper'?(assignment?2.65:2.42):id==='franky'?5:id==='zoro'?(assignment?4:5.5):id==='sanji'?(assignment?3.32:3.95):3.44;
     if(!reduced && assignment && (assignment.phase==='delegate' || assignment.phase==='reply')){
       const target=crewObjects[id==='zoro'?assignment.id:'zoro'].position;
       const angle=Math.atan2(target.x-x,target.z-z)+(id==='zoro'?-.78:.58);
@@ -6172,7 +6059,6 @@
     const bow=smoothstep(x,9.25,11.2);
     let angle=lerp(id==='zoro' ? .45 : -.16,1.57,aft);
     angle=lerp(angle,lerp(-1.83,z<0?-3.36:.23,bow),stairs);
-    // Look across the bow to keep the captain's aura behind the kicks off camera.
     if(id==='sanji' && !assignment)angle+=Math.sign(-z)*bow*1.04;
     angle=lerp(angle,.21,galleryView);
     if(x< -15)angle=lerp(angle,-1.55,smoothstep(-x,15,18.5));
@@ -6249,12 +6135,12 @@
       }
       if(rig && activeShip?.userData.sunny){
         const offset=crewOffset(id,new THREE.Vector3());
-        if(id==='captain')targetPos.y=world.y+1.25;
+        if(id==='captain' || id==='zoro' && !assignment)targetPos.y=world.y+1.25;
         if(id==='franky')targetPos.y=world.y+1.5;
         if(id==='chopper')targetPos.y+=.17;
         if(id==='sanji' && !assignment)targetPos.y+=.14;
         const speaking=assignment && ['delegate','reply'].includes(assignment.phase);
-        if(speaking || id!=='captain' && rig.perform && !assignment)clearCrewView(id,targetPos,offset);
+        if(speaking || id==='captain' || rig.perform && !assignment)clearCrewView(id,targetPos,offset);
         camPos.copy(targetPos).add(offset);
         flyTo(camPos,targetPos);
         followCrew={id,world,offset};
@@ -8449,8 +8335,7 @@
         var obj = crewObjects[member.id];
         var ph = obj.userData.phase;
         obj.position.y = obj.userData.station.y + (realCrew ? 0 : Math.abs(Math.sin(t * 2.1 + ph)) * 0.045 * amp);
-        const fixedCaptain=member.id==='captain' && activeModels.get('captain')?.gear5;
-        obj.rotation.set(0,obj.userData.station.face + (fixedCaptain ? 0 : Math.sin(t * 0.7 + ph) * 0.07 * amp),0);
+        obj.rotation.set(0,obj.userData.station.face + Math.sin(t * 0.7 + ph) * 0.07 * amp,0);
         var ring = obj.userData.ring;
         var target = member.id === selectedId ? 0.85 : 0;
         ring.material.opacity += (target - ring.material.opacity) * 0.12;
@@ -8462,19 +8347,14 @@
           pop = 1 + Math.sin(pt * Math.PI) * 0.09;
         }
         const rig = activeModels.get(member.id)?.rig;
-        obj.scale.setScalar(rig || fixedCaptain ? 1 : pop);
+        obj.scale.setScalar(rig || activeModels.get(member.id)?.gear5 ? 1 : pop);
         if (rig) rig.update(delta,t);
         if(assignment && !reduced){
-          const {phase,age,id}=assignment;
-          if(fixedCaptain && phase==='captain')obj.rotation.y+=.29*Math.sin(Math.PI*age/2.7);
+          const {phase,id}=assignment;
           if(member.id===id && phase==='reply' && id!=='chopper')obj.rotateX(replyBow(id));
         }
         ring.position.copy(obj.position).y+=.03;
       });
-      if(haki){
-        haki.visible=!!(activeShip?.userData.patrol?.refitted && activeModels.get('captain')?.gear5);
-        haki.material.uniforms.time.value=windTime;
-      }
       var cap = crewObjects.captain;
       if (cap.userData.armR) cap.userData.armR.rotation.z = Math.sin(t * 1.8) * 0.1 * amp;
       var fr = crewObjects.franky;
@@ -8495,7 +8375,7 @@
         followCrew.world.add(followDelta);
         const eye=flight ? flight.toCam : camera.position;
         eye.add(followDelta);
-        if(assignment ? !['delegate','reply'].includes(assignment.phase) : !activeModels.get(followCrew.id).rig.perform){
+        if(assignment ? !['captain','delegate','reply'].includes(assignment.phase) : !activeModels.get(followCrew.id).rig.perform){
           eye.sub(followCrew.offset).add(crewOffset(followCrew.id,followCrew.offset));
         }
         (flight ? flight.toTg : controls.target).add(followDelta);
